@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Service Dashboard</title>
+    <link rel="stylesheet" href="../assets/styles/styles.css">
+</head>
+<body>
+    <div class="header">
+        <div class="logo-container">
+            <img src="../assets/images/logo.png" alt="VITSPECT Logo" class="logo">
+            <h1>VITSPECT</h1>
+        </div>
+        <a href="login.html" class="logout">Logout</a>
+    </div>
+
+    <div class="container">
+        <h2>Pending Issues</h2>
+        <div id="issuesList" class="issues-list"></div>
+    </div>
+
+    <!-- Add Modal for Remarks -->
+    <div id="remarkModal" class="modal">
+        <div class="modal-content">
+            <h3>Add Resolution Details</h3>
+            <div class="form-group">
+                <label for="timeTaken">Time Taken to Resolve (hours):</label>
+                <input type="number" id="timeTaken" min="0" step="0.5" placeholder="Enter hours taken" required>
+            </div>
+            <div class="form-group">
+                <label for="remarkText">Resolution Remarks:</label>
+                <textarea id="remarkText" placeholder="Enter your remarks about the fix..." required></textarea>
+            </div>
+            <div class="modal-buttons">
+                <button onclick="submitRemarkAndResolve()" class="submit-btn">Submit & Resolve</button>
+                <button onclick="closeModal()" class="cancel-btn">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-app.js";
+        import { getDatabase, ref, onValue, update } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-database.js";
+
+        // Initialize Firebase
+        const firebaseConfig = {
+            apiKey: "AIzaSyDMh7n-jYznO2_tMFgrOjW7q_9ONs2cBC4",
+            authDomain: "vitspect.firebaseapp.com",
+            databaseURL: "https://vitspect-default-rtdb.firebaseio.com",
+            projectId: "vitspect",
+            storageBucket: "vitspect.firebasestorage.app",
+            messagingSenderId: "386538978528",
+            appId: "1:386538978528:web:65d2ffd4df8d3c07d96485",
+            measurementId: "G-VKH7KPQ0WL"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+
+        // Get service type from localStorage
+        const serviceType = localStorage.getItem('serviceType');
+        console.log('Current service type:', serviceType);
+        
+        // Reference to both service-specific issues and student complaints
+        const issuesRef = ref(db, `serviceRequests/${serviceType}`);
+        const studentComplaintsRef = ref(db, 'complaints');
+
+        let currentIssueId = null;
+        let currentIssueType = null; // To track whether it's a service request or student complaint
+
+        // Listen for service requests
+        onValue(issuesRef, (snapshot) => {
+            const issues = snapshot.val();
+            const issuesList = document.getElementById('issuesList');
+            issuesList.innerHTML = ''; // Clear existing issues
+            displayIssues(issues, false); // false indicates these are service requests
+        });
+
+        // Listen for student complaints
+        onValue(studentComplaintsRef, (snapshot) => {
+            const complaints = snapshot.val();
+            if (complaints) {
+                // Filter complaints based on service type
+                const relevantComplaints = {};
+                Object.entries(complaints).forEach(([key, complaint]) => {
+                    if (complaint.type === serviceType && complaint.status === 'pending') {
+                        relevantComplaints[key] = complaint;
+                    }
+                });
+                displayIssues(relevantComplaints, true); // true indicates these are student complaints
+            }
+        });
+
+        function displayIssues(issues, isStudentComplaint) {
+            const issuesList = document.getElementById('issuesList');
+            
+            if (!issues) {
+                if (!issuesList.hasChildNodes()) {
+                    issuesList.innerHTML = '<p class="no-issues">No pending issues</p>';
+                }
+                return;
+            }
+
+            Object.entries(issues).forEach(([key, issue]) => {
+                if (issue.status === 'pending') {
+                    const issueCard = document.createElement('div');
+                    issueCard.className = 'issue-card';
+                    
+                    const reportedDate = new Date(isStudentComplaint ? issue.timestamp : issue.createdAt).toLocaleString();
+                    const location = formatLocation(issue.location);
+                    const issueDescription = isStudentComplaint ? 
+                        `<p>${issue.description}</p>` : 
+                        `<ul>${Array.isArray(issue.issues) ? issue.issues.map(i => `<li>${i}</li>`).join('') : ''}</ul>`;
+
+                    issueCard.innerHTML = `
+                        <div class="issue-details">
+                            <div class="issue-header">
+                                <h3>Location: ${location}</h3>
+                                ${isStudentComplaint ? '<span class="badge">Student Reported</span>' : ''}
+                            </div>
+                            <p>Type: ${issue.type || serviceType}</p>
+                            ${issueDescription}
+                            <p class="timestamp">Reported: ${reportedDate}</p>
+                            <button onclick="openRemarkModal('${key}', '${isStudentComplaint ? 'student' : 'service'}')" class="resolve-btn">
+                                Resolved
+                            </button>
+                        </div>
+                    `;
+                    issuesList.appendChild(issueCard);
+                }
+            });
+        }
+
+        window.openRemarkModal = function(issueId, type) {
+            currentIssueId = issueId;
+            currentIssueType = type;
+            document.getElementById('remarkModal').style.display = 'block';
+            document.getElementById('remarkText').value = '';
+        };
+
+        window.closeModal = function() {
+            document.getElementById('remarkModal').style.display = 'none';
+        };
+
+        window.submitRemarkAndResolve = async function() {
+            const remark = document.getElementById('remarkText').value.trim();
+            const timeTaken = parseFloat(document.getElementById('timeTaken').value);
+            
+            if (!remark || isNaN(timeTaken)) {
+                alert('Please fill in all fields');
+                return;
+            }
+
+            try {
+                const currentTime = Date.now();
+                const updates = {
+                    status: 'resolved',
+                    resolvedAt: currentTime,
+                    resolvedBy: serviceType,
+                    remarks: remark,
+                    timeTaken: timeTaken,
+                    resolutionDetails: {
+                        timeSpent: timeTaken,
+                        remarks: remark,
+                        resolvedAt: currentTime
+                    }
+                };
+
+                // Update the correct path based on issue type
+                const path = currentIssueType === 'student' ? 
+                    `complaints/${currentIssueId}` : 
+                    `serviceRequests/${serviceType}/${currentIssueId}`;
+
+                console.log('Updating issue at path:', path, 'with data:', updates);
+
+                await update(ref(db, path), updates);
+                closeModal();
+                alert('Issue resolved successfully');
+                
+            } catch (error) {
+                console.error('Error resolving issue:', error);
+                alert('Error resolving issue. Please try again.');
+            }
+        };
+
+        function formatLocation(location) {
+            if (!location) return 'Location not specified';
+            
+            let locationStr = `Block ${location.block}`;
+            if (location.floor) locationStr += `, Floor ${location.floor}`;
+            if (location.room) locationStr += `, Room ${location.room}`;
+            if (location.washroom) locationStr += `, Washroom ${location.washroom}`;
+            if (location.liftNumber) locationStr += `, Lift ${location.liftNumber}`;
+            if (location.messType) locationStr += `, ${location.messType} Mess`;
+            if (location.poolArea) locationStr += `, ${location.poolArea}`;
+            return locationStr;
+        }
+    </script>
+
+    <style>
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.5);
+            z-index: 1000;
+        }
+
+        .modal-content {
+            background-color: white;
+            margin: 15% auto;
+            padding: 20px;
+            border-radius: 8px;
+            width: 80%;
+            max-width: 500px;
+        }
+
+        .modal h3 {
+            margin-top: 0;
+            color: #333;
+        }
+
+        #remarkText {
+            width: 100%;
+            height: 100px;
+            margin: 10px 0;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            resize: vertical;
+        }
+
+        .modal-buttons {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .submit-btn {
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+        .cancel-btn {
+            background-color: #f44336;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+        .issue-card {
+            background: white;
+            padding: 15px;
+            margin-bottom: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .issue-details h3 {
+            margin-top: 0;
+            color: #333;
+        }
+
+        .timestamp {
+            color: #666;
+            font-size: 0.9em;
+        }
+
+        .resolve-btn {
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+
+        .no-issues {
+            text-align: center;
+            color: #666;
+            padding: 20px;
+        }
+
+        .issue-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .badge {
+            background-color: #ff5722;
+            color: white;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.8em;
+        }
+
+        .issue-details ul {
+            margin: 10px 0;
+            padding-left: 20px;
+        }
+
+        .issue-details li {
+            margin: 5px 0;
+        }
+
+        .form-group {
+            margin-bottom: 1rem;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 0.5rem;
+            color: #333;
+        }
+
+        .form-group input,
+        .form-group textarea {
+            width: 100%;
+            padding: 0.5rem;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+
+        .form-group input[type="number"] {
+            width: 150px;
+        }
+    </style>
+</body>
+</html>

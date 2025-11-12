@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Dashboard - VITSPECT</title>
+    <link rel="stylesheet" href="../assets/styles/styles.css">
+</head>
+<body>
+    <div class="header">
+        <div class="logo-container">
+            <img src="../assets/images/logo.png" alt="VITSPECT Logo" class="logo">
+            <h1>VITSPECT</h1>
+        </div>
+        <nav class="nav-links">
+            <a href="student.html" class="active">Dashboard</a>
+            <a href="../auth/login.html" class="logout">Logout</a>
+        </nav>
+    </div>
+
+    <div class="container">
+        <h2>Report an Issue</h2>
+        <div class="complaint-form">
+            <div class="form-group">
+                <label for="issueType">Issue Type:</label>
+                <select id="issueType" required>
+                    <option value="">Select Issue Type</option>
+                    <option value="electrical">Electrical</option>
+                    <option value="plumbing">Plumbing</option>
+                    <option value="carpentry">Carpentry</option>
+                    <option value="maintenance">Maintenance</option>
+                    <option value="equipment">Equipment</option>
+                    <option value="mechanical">Mechanical</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="block">Block:</label>
+                <input type="text" id="block" required>
+            </div>
+
+            <div class="form-group">
+                <label for="room">Room Number:</label>
+                <input type="text" id="room" required>
+            </div>
+
+            <div class="form-group">
+                <label for="description">Description:</label>
+                <textarea id="description" rows="4" required placeholder="Please describe the issue in detail..."></textarea>
+            </div>
+
+            <button type="button" onclick="submitComplaint()" class="submit-btn" id="submitBtn">Submit Complaint</button>
+        </div>
+
+        <div class="complaints-section">
+            <h2>My Complaints</h2>
+            <div id="complaints-list" class="complaints-list">
+                <!-- Complaints will be loaded here dynamically -->
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-app.js";
+        import { getDatabase, ref, push, onValue } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-database.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyDMh7n-jYznO2_tMFgrOjW7q_9ONs2cBC4",
+            authDomain: "vitspect.firebaseapp.com",
+            databaseURL: "https://vitspect-default-rtdb.firebaseio.com",
+            projectId: "vitspect",
+            storageBucket: "vitspect.appspot.com",
+            messagingSenderId: "386538978528",
+            appId: "1:386538978528:web:65d2ffd4df8d3c07d96485",
+            measurementId: "G-VKH7KPQ0WL"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+
+        // Test Firebase connection
+        console.log('Firebase initialized:', app.name);
+        console.log('Database URL:', firebaseConfig.databaseURL);
+
+        window.submitComplaint = async function() {
+            const submitBtn = document.getElementById('submitBtn');
+            const originalText = submitBtn.textContent;
+            
+            try {
+                const type = document.getElementById('issueType').value.trim();
+                const block = document.getElementById('block').value.trim();
+                const room = document.getElementById('room').value.trim();
+                const description = document.getElementById('description').value.trim();
+
+                if (!type || !block || !room || !description) {
+                    alert('Please fill in all fields');
+                    return;
+                }
+
+                // Disable button and show loading
+                submitBtn.disabled = true;
+                submitBtn.textContent = 'Submitting...';
+
+                const complaint = {
+                    type,
+                    location: {
+                        block,
+                        room
+                    },
+                    description,
+                    status: 'pending',
+                    timestamp: Date.now()
+                };
+
+                console.log('Submitting complaint:', complaint);
+
+                await push(ref(db, 'complaints'), complaint);
+                
+                alert('Complaint submitted successfully!');
+                
+                // Clear form
+                document.getElementById('issueType').value = '';
+                document.getElementById('block').value = '';
+                document.getElementById('room').value = '';
+                document.getElementById('description').value = '';
+            } catch (error) {
+                console.error('Error submitting complaint:', error);
+                let errorMessage = 'Error submitting complaint. ';
+                
+                if (error.code === 'PERMISSION_DENIED') {
+                    errorMessage += 'Permission denied. Please check Firebase database rules.';
+                } else if (error.code === 'UNAVAILABLE') {
+                    errorMessage += 'Firebase is unavailable. Please check your internet connection.';
+                } else if (error.message) {
+                    errorMessage += error.message;
+                } else {
+                    errorMessage += 'Unknown error occurred.';
+                }
+                
+                alert(errorMessage);
+            } finally {
+                // Re-enable button
+                submitBtn.disabled = false;
+                submitBtn.textContent = originalText;
+            }
+        };
+
+        // Load and display complaints
+        const complaintsRef = ref(db, 'complaints');
+        onValue(complaintsRef, (snapshot) => {
+            const complaints = snapshot.val();
+            const complaintsList = document.getElementById('complaints-list');
+            complaintsList.innerHTML = '';
+
+            if (complaints) {
+                Object.entries(complaints).reverse().forEach(([key, complaint]) => {
+                    const card = document.createElement('div');
+                    card.className = 'complaint-card';
+                    const date = new Date(complaint.timestamp).toLocaleString();
+                    
+                    card.innerHTML = `
+                        <div class="complaint-header">
+                            <span class="type">${complaint.type}</span>
+                            <span class="status ${complaint.status}">${complaint.status}</span>
+                        </div>
+                        <div class="complaint-body">
+                            <p><strong>Location:</strong> Block ${complaint.location.block}, Room ${complaint.location.room}</p>
+                            <p><strong>Description:</strong> ${complaint.description}</p>
+                            ${complaint.remarks ? `<p><strong>Remarks:</strong> ${complaint.remarks}</p>` : ''}
+                            <p class="timestamp">Reported: ${date}</p>
+                        </div>
+                    `;
+                    complaintsList.appendChild(card);
+                });
+            } else {
+                complaintsList.innerHTML = '<p class="no-complaints">No complaints submitted yet</p>';
+            }
+        });
+    </script>
+
+    <style>
+        .container {
+            max-width: 1200px;
+            margin: 2rem auto;
+            padding: 0 1rem;
+        }
+
+        .complaint-form {
+            background: white;
+            padding: 2rem;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            margin-bottom: 2rem;
+        }
+
+        .form-group {
+            margin-bottom: 1rem;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 0.5rem;
+            color: #333;
+        }
+
+        .form-group input,
+        .form-group select,
+        .form-group textarea {
+            width: 100%;
+            padding: 0.8rem;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 1rem;
+        }
+
+        .submit-btn {
+            background-color: #4CAF50;
+            color: white;
+            padding: 1rem 2rem;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 1rem;
+            width: 100%;
+        }
+
+        .submit-btn:hover:not(:disabled) {
+            background-color: #45a049;
+        }
+
+        .submit-btn:disabled {
+            background-color: #cccccc;
+            cursor: not-allowed;
+            opacity: 0.6;
+        }
+
+        .complaints-list {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .complaint-card {
+            background: white;
+            padding: 1rem;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .complaint-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 1rem;
+        }
+
+        .type {
+            font-weight: bold;
+            color: #333;
+        }
+
+        .status {
+            padding: 0.25rem 0.5rem;
+            border-radius: 4px;
+            font-size: 0.9rem;
+        }
+
+        .status.pending {
+            background-color: #ffd700;
+            color: #000;
+        }
+
+        .status.resolved {
+            background-color: #4CAF50;
+            color: white;
+        }
+
+        .complaint-body {
+            color: #666;
+        }
+
+        .timestamp {
+            font-size: 0.9rem;
+            color: #999;
+            margin-top: 0.5rem;
+        }
+
+        .no-complaints {
+            text-align: center;
+            color: #666;
+            padding: 2rem;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 0 0.5rem;
+            }
+
+            .complaint-form {
+                padding: 1rem;
+            }
+        }
+    </style>
+</body>
+</html>

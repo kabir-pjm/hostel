@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Analysis Dashboard - VITSPECT</title>
+    <link rel="stylesheet" href="../assets/styles/styles.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <div class="header">
+        <div class="logo-container">
+            <img src="../assets/images/logo.png" alt="VITSPECT Logo" class="logo">
+            <h1>VITSPECT</h1>
+        </div>
+        <nav class="nav-links">
+            <a href="home2.html">Dashboard</a>
+            <a href="analysis.html" class="active">Analysis</a>
+            <a href="../auth/login.html" class="logout">Logout</a>
+        </nav>
+    </div>
+
+    <div class="container">
+        <div class="analytics-section">
+            <h2>Analytics Overview</h2>
+            <div class="analytics-grid">
+                <div class="analytics-card">
+                    <h3>Total Issues by Type</h3>
+                    <canvas id="issueTypeChart"></canvas>
+                </div>
+                <div class="analytics-card">
+                    <h3>Average Resolution Time</h3>
+                    <canvas id="resolutionTimeChart"></canvas>
+                </div>
+                <div class="analytics-card">
+                    <h3>Issue Details by Category</h3>
+                    <div id="issueDetails" class="summary-list"></div>
+                </div>
+                <div class="analytics-card">
+                    <h3>Service Provider Performance</h3>
+                    <div id="servicePerformance" class="summary-list"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-app.js";
+        import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-database.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyDMh7n-jYznO2_tMFgrOjW7q_9ONs2cBC4",
+            authDomain: "vitspect.firebaseapp.com",
+            databaseURL: "https://vitspect-default-rtdb.firebaseio.com",
+            projectId: "vitspect",
+            storageBucket: "vitspect.appspot.com",
+            messagingSenderId: "386538978528",
+            appId: "1:386538978528:web:65d2ffd4df8d3c07d96485",
+            measurementId: "G-VKH7KPQ0WL"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+
+        // Data structure to store all service types
+        const serviceTypes = {
+            electrical: { total: 0, resolved: 0, pending: 0, totalTime: 0, details: {} },
+            plumbing: { total: 0, resolved: 0, pending: 0, totalTime: 0, details: {} },
+            carpentry: { total: 0, resolved: 0, pending: 0, totalTime: 0, details: {} },
+            maintenance: { total: 0, resolved: 0, pending: 0, totalTime: 0, details: {} },
+            equipment: { total: 0, resolved: 0, pending: 0, totalTime: 0, details: {} },
+            mechanical: { total: 0, resolved: 0, pending: 0, totalTime: 0, details: {} }
+        };
+
+        // Listen for both complaints and service requests
+        onValue(ref(db, 'complaints'), (snapshot) => {
+            console.log('Received complaints data:', snapshot.val());
+            resetData();
+            const complaints = snapshot.val() || {};
+            processData(complaints, 'complaints');
+        });
+
+        Object.keys(serviceTypes).forEach(type => {
+            onValue(ref(db, `serviceRequests/${type}`), (snapshot) => {
+                console.log(`Received ${type} service requests:`, snapshot.val());
+                const requests = snapshot.val() || {};
+                processData(requests, 'serviceRequests', type);
+            });
+        });
+
+        function processData(data, source, serviceType = null) {
+            console.log('Processing data:', { source, serviceType, data });
+
+            Object.values(data).forEach(item => {
+                const type = serviceType || item.type;
+                if (serviceTypes[type]) {
+                    serviceTypes[type].total++;
+                    
+                    if (item.status === 'resolved') {
+                        serviceTypes[type].resolved++;
+                        if (item.timeTaken) {
+                            console.log(`Adding time for ${type}:`, item.timeTaken);
+                            serviceTypes[type].totalTime += parseFloat(item.timeTaken);
+                        }
+                    } else {
+                        serviceTypes[type].pending++;
+                    }
+
+                    // Store issue details
+                    const detail = item.description || 'No description';
+                    if (!serviceTypes[type].details[detail]) {
+                        serviceTypes[type].details[detail] = 0;
+                    }
+                    serviceTypes[type].details[detail]++;
+                }
+            });
+
+            console.log('Updated service types:', serviceTypes);
+            updateCharts();
+            updateSummaries();
+        }
+
+        function resetData() {
+            Object.keys(serviceTypes).forEach(type => {
+                serviceTypes[type] = {
+                    total: 0,
+                    resolved: 0,
+                    pending: 0,
+                    totalTime: 0,
+                    details: {}
+                };
+            });
+        }
+
+        function updateCharts() {
+            // Destroy existing charts before creating new ones
+            Chart.getChart('issueTypeChart')?.destroy();
+            Chart.getChart('resolutionTimeChart')?.destroy();
+
+            // Issue Type Distribution Chart
+            const ctx1 = document.getElementById('issueTypeChart').getContext('2d');
+            new Chart(ctx1, {
+                type: 'bar',
+                data: {
+                    labels: Object.keys(serviceTypes),
+                    datasets: [{
+                        label: 'Total Issues',
+                        data: Object.values(serviceTypes).map(d => d.total),
+                        backgroundColor: '#36A2EB'
+                    }, {
+                        label: 'Resolved',
+                        data: Object.values(serviceTypes).map(d => d.resolved),
+                        backgroundColor: '#4CAF50'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    scales: {
+                        y: {
+                            beginAtZero: true
+                        }
+                    }
+                }
+            });
+
+            // Average Resolution Time Chart
+            const ctx2 = document.getElementById('resolutionTimeChart').getContext('2d');
+            const avgTimes = Object.entries(serviceTypes).map(([type, data]) => ({
+                type,
+                avgTime: data.resolved > 0 ? (data.totalTime / data.resolved) : 0
+            }));
+
+            console.log('Average times data:', avgTimes);
+
+            new Chart(ctx2, {
+                type: 'bar',
+                data: {
+                    labels: avgTimes.map(item => item.type),
+                    datasets: [{
+                        label: 'Average Hours to Resolve',
+                        data: avgTimes.map(item => item.avgTime.toFixed(2)),
+                        backgroundColor: '#FF6384'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: 'Hours'
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateSummaries() {
+            // Update Issue Details
+            const issueDetails = document.getElementById('issueDetails');
+            issueDetails.innerHTML = '';
+
+            Object.entries(serviceTypes).forEach(([type, data]) => {
+                if (data.total > 0) {
+                    const details = Object.entries(data.details)
+                        .sort(([,a], [,b]) => b - a)
+                        .slice(0, 3);
+
+                    const section = document.createElement('div');
+                    section.innerHTML = `
+                        <h4>${type}</h4>
+                        <p>Total Issues: ${data.total}</p>
+                        <p>Most Common Issues:</p>
+                        <ul>
+                            ${details.map(([issue, count]) => 
+                                `<li>${issue} (${count} times)</li>`
+                            ).join('')}
+                        </ul>
+                    `;
+                    issueDetails.appendChild(section);
+                }
+            });
+
+            // Update Service Performance
+            const servicePerformance = document.getElementById('servicePerformance');
+            servicePerformance.innerHTML = '';
+
+            Object.entries(serviceTypes).forEach(([type, data]) => {
+                if (data.total > 0) {
+                    const avgTime = data.resolved > 0 ? (data.totalTime / data.resolved).toFixed(1) : 'N/A';
+                    const resolutionRate = data.total > 0 ? ((data.resolved / data.total) * 100).toFixed(1) : 0;
+
+                    const section = document.createElement('div');
+                    section.innerHTML = `
+                        <h4>${type}</h4>
+                        <p>Resolution Rate: ${resolutionRate}%</p>
+                        <p>Average Time to Resolve: ${avgTime} hours</p>
+                        <p>Total Issues: ${data.total}</p>
+                        <p>Resolved: ${data.resolved}</p>
+                        <p>Pending: ${data.pending}</p>
+                    `;
+                    servicePerformance.appendChild(section);
+                }
+            });
+        }
+    </script>
+
+    <style>
+        .analytics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 1.5rem;
+            padding: 1rem;
+        }
+
+        .analytics-card {
+            background: white;
+            padding: 1.5rem;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            min-height: 400px;
+        }
+
+        .analytics-card h3 {
+            margin-top: 0;
+            color: #333;
+            border-bottom: 2px solid #eee;
+            padding-bottom: 0.5rem;
+        }
+
+        .summary-list {
+            max-height: 350px;
+            overflow-y: auto;
+            padding: 0.5rem;
+        }
+
+        .summary-list h4 {
+            color: #333;
+            margin: 1rem 0 0.5rem;
+        }
+
+        .summary-list ul {
+            list-style: none;
+            padding-left: 1rem;
+        }
+
+        .summary-list li {
+            padding: 0.5rem 0;
+            border-bottom: 1px solid #eee;
+        }
+
+        canvas {
+            max-height: 300px;
+            width: 100% !important;
+        }
+    </style>
+</body>
+</html>

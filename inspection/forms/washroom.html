@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Washroom Inspection</title>
+    <link rel="stylesheet" href="../../assets/styles/styles.css">
+</head>
+<body>
+    <div class="header">
+        <div class="logo-container">
+            <img src="../../assets/images/logo.png" alt="VITSPECT Logo" class="logo">
+            <h1>VITSPECT</h1>
+        </div>
+        <nav>
+            <a href="../../dashboard/home2.html">Dashboard</a>
+            <a href="room.html">Room</a>
+            <a href="washroom.html">Washroom</a>
+            <a href="mess.html">Mess</a>
+            <a href="gym.html">Gymnasium</a>
+            <a href="swimming.html">Swimming-pool</a>
+            <a href="Lift.html">Lift</a>
+            <a href="../../auth/login.html" class="logout">Logout</a>
+        </nav>
+    </div>
+
+    <div class="container">
+        <h2>Washroom Inspection Form</h2>
+        
+        <!-- Location Details -->
+        <div class="location-details">
+            <label for="block">Block:</label>
+            <input type="text" id="block" required>
+            
+            <label for="floor">Floor:</label>
+            <input type="text" id="floor" required>
+            
+            <label for="washroom">Washroom Number:</label>
+            <input type="text" id="washroom" required>
+        </div>
+
+        <table>
+            <!-- Electrical Section -->
+            <tr>
+                <th colspan="2">Electrical Issues</th>
+            </tr>
+            <tr>
+                <td><label>Electrical Issues</label></td>
+                <td class="checkbox-group">
+                    <label><input type="checkbox" name="electricity"> Lights not working</label>
+                    <label><input type="checkbox" name="electricity"> Exhaust fan not working</label>
+                    <label><input type="checkbox" name="electricity"> Geyser not working</label>
+                </td>
+            </tr>
+
+            <!-- Plumbing Section -->
+            <tr>
+                <th colspan="2">Plumbing Issues</th>
+            </tr>
+            <tr>
+                <td><label>Plumbing Issues</label></td>
+                <td class="checkbox-group">
+                    <label><input type="checkbox" name="plumbing"> Taps leaking/broken</label>
+                    <label><input type="checkbox" name="plumbing"> Flush not working</label>
+                    <label><input type="checkbox" name="plumbing"> Drainage blocked</label>
+                    <label><input type="checkbox" name="plumbing"> Water supply issues</label>
+                    <label><input type="checkbox" name="plumbing"> Shower issues</label>
+                </td>
+            </tr>
+
+            <!-- Maintenance Section -->
+            <tr>
+                <th colspan="2">Maintenance Issues</th>
+            </tr>
+            <tr>
+                <td><label>General Maintenance</label></td>
+                <td class="checkbox-group">
+                    <label><input type="checkbox" name="maintenance"> Tiles broken/damaged</label>
+                    <label><input type="checkbox" name="maintenance"> Mirror broken/damaged</label>
+                    <label><input type="checkbox" name="maintenance"> Door issues</label>
+                    <label><input type="checkbox" name="maintenance"> General cleaning needed</label>
+                </td>
+            </tr>
+
+            <!-- Submit Button -->
+            <tr>
+                <td colspan="2" class="button-group">
+                    <button type="button" id="submitBtn">Submit Inspection</button>
+                </td>
+            </tr>
+        </table>
+    </div>
+
+    <script type="module">
+        // Import Firebase modules
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-app.js";
+        import { getDatabase, ref, set } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-database.js";
+
+        // Your web app's Firebase configuration
+        const firebaseConfig = {
+            apiKey: "AIzaSyDMh7n-jYznO2_tMFgrOjW7q_9ONs2cBC4",
+            authDomain: "vitspect.firebaseapp.com",
+            databaseURL: "https://vitspect-default-rtdb.firebaseio.com",
+            projectId: "vitspect",
+            storageBucket: "vitspect.firebasestorage.app",
+            messagingSenderId: "386538978528",
+            appId: "1:386538978528:web:65d2ffd4df8d3c07d96485",
+            measurementId: "G-VKH7KPQ0WL"
+        };
+
+        // Initialize Firebase
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+
+        // Function to submit inspection data
+        function submitInspection() {
+            console.log("Submit function called");
+
+            // Get location details
+            const block = document.getElementById('block').value;
+            const floor = document.getElementById('floor').value;
+            const washroom = document.getElementById('washroom').value;
+
+            // Validate location details
+            if (!block || !floor || !washroom) {
+                alert('Please fill in all location details');
+                return;
+            }
+
+            const location = { block, floor, washroom };
+            const timestamp = Date.now();
+
+            // Collect issues by type
+            const electricalIssues = Array.from(
+                document.querySelectorAll('input[name="electricity"]:checked')
+            ).map(cb => cb.parentElement.textContent.trim());
+
+            const plumbingIssues = Array.from(
+                document.querySelectorAll('input[name="plumbing"]:checked')
+            ).map(cb => cb.parentElement.textContent.trim());
+
+            const maintenanceIssues = Array.from(
+                document.querySelectorAll('input[name="maintenance"]:checked')
+            ).map(cb => cb.parentElement.textContent.trim());
+
+            // Check if any issues were selected
+            if (electricalIssues.length === 0 && plumbingIssues.length === 0 && maintenanceIssues.length === 0) {
+                alert('Please select at least one issue');
+                return;
+            }
+
+            // Submit to Firebase
+            const promises = [];
+
+            if (electricalIssues.length > 0) {
+                promises.push(
+                    set(ref(db, `serviceRequests/electrical/${timestamp}`), {
+                        location,
+                        issues: electricalIssues,
+                        status: 'pending',
+                        createdAt: timestamp
+                    })
+                );
+            }
+
+            if (plumbingIssues.length > 0) {
+                promises.push(
+                    set(ref(db, `serviceRequests/plumbing/${timestamp}`), {
+                        location,
+                        issues: plumbingIssues,
+                        status: 'pending',
+                        createdAt: timestamp
+                    })
+                );
+            }
+
+            if (maintenanceIssues.length > 0) {
+                promises.push(
+                    set(ref(db, `serviceRequests/maintenance/${timestamp}`), {
+                        location,
+                        issues: maintenanceIssues,
+                        status: 'pending',
+                        createdAt: timestamp
+                    })
+                );
+            }
+
+            // Wait for all submissions to complete
+            Promise.all(promises)
+                .then(() => {
+                    console.log("Data submitted successfully");
+                    alert('Inspection submitted successfully!');
+                    window.location.href = '../../dashboard/home2.html';
+                })
+                .catch((error) => {
+                    console.error('Error submitting inspection:', error);
+                    alert('Error submitting inspection. Please try again.');
+                });
+        }
+
+        // Add event listeners after the page loads
+        window.addEventListener('load', function() {
+            // Add submit button event listener
+            const submitBtn = document.getElementById('submitBtn');
+            if (submitBtn) {
+                submitBtn.addEventListener('click', submitInspection);
+                console.log("Submit button listener added");
+            } else {
+                console.error("Submit button not found");
+            }
+        });
+    </script>
+
+    <style>
+        .location-details {
+            margin: 20px 0;
+            padding: 20px;
+            background: #f5f5f5;
+            border-radius: 8px;
+        }
+
+        .location-details label {
+            margin-right: 10px;
+        }
+
+        .location-details input {
+            margin-right: 20px;
+            padding: 5px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+
+        .checkbox-group label {
+            display: block;
+            margin: 5px 0;
+        }
+
+        .button-group {
+            text-align: center;
+            padding: 20px;
+        }
+
+        #submitBtn {
+            padding: 10px 20px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+        #submitBtn:hover {
+            background-color: #45a049;
+        }
+    </style>
+</body>
+</html> 

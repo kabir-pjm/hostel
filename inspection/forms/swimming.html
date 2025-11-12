@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Swimming Pool Inspection</title>
+    <link rel="stylesheet" href="../../assets/styles/styles.css">
+</head>
+
+<body>
+    <div class="header">
+        <div class="logo-container">
+            <img src="../../assets/images/logo.png" alt="VITSPECT Logo" class="logo">
+            <h1>VITSPECT</h1>
+        </div>
+        <nav>
+            <a href="../../dashboard/home2.html">Dashboard</a>
+            <a href="room.html">Room</a>
+            <a href="washroom.html">Washroom</a>
+            <a href="mess.html">Mess</a>
+            <a href="gym.html">Gymnasium</a>
+            <a href="swimming.html">Swimming-pool</a>
+            <a href="Lift.html">Lift</a>
+            <a href="../../auth/login.html" class="logout">Logout</a>
+        </nav>
+    </div>
+
+    <div class="container">
+        <h2>Swimming Pool Inspection Form</h2>
+        
+        <!-- Location Details -->
+        <div class="location-details">
+            <label for="block">Block:</label>
+            <input type="text" id="block" required>
+            
+            <label for="poolArea">Pool Area:</label>
+            <select id="poolArea" required>
+                <option value="">Select Area</option>
+                <option value="main">Main Pool</option>
+                <option value="kids">Kids Pool</option>
+                <option value="deck">Pool Deck</option>
+                <option value="changing">Changing Rooms</option>
+            </select>
+        </div>
+
+        <table>
+            <!-- Water Quality Section -->
+            <tr>
+                <th colspan="2">Water Quality Issues</th>
+            </tr>
+            <tr>
+                <td><label>Water Issues</label></td>
+                <td class="checkbox-group">
+                    <label><input type="checkbox" name="water"> Water clarity poor</label>
+                    <label><input type="checkbox" name="water"> Chemical balance incorrect</label>
+                    <label><input type="checkbox" name="water"> Water temperature issues</label>
+                    <label><input type="checkbox" name="water"> Algae growth</label>
+                    <label><input type="checkbox" name="water"> Debris in pool</label>
+                    <label><input type="checkbox" name="water"> Filter system issues</label>
+                </td>
+            </tr>
+
+            <!-- Equipment Section -->
+            <tr>
+                <th colspan="2">Equipment Issues</th>
+            </tr>
+            <tr>
+                <td><label>Equipment Issues</label></td>
+                <td class="checkbox-group">
+                    <h4>Pool Equipment</h4>
+                    <label><input type="checkbox" name="equipment"> Filtration system malfunction</label>
+                    <label><input type="checkbox" name="equipment"> Pump issues</label>
+                    <label><input type="checkbox" name="equipment"> Heater not working</label>
+                    <label><input type="checkbox" name="equipment"> Chemical feeder problems</label>
+                    
+                    <h4>Safety Equipment</h4>
+                    <label><input type="checkbox" name="equipment"> Life preservers damaged/missing</label>
+                    <label><input type="checkbox" name="equipment"> First aid kit incomplete</label>
+                    <label><input type="checkbox" name="equipment"> Safety poles damaged/missing</label>
+                    <label><input type="checkbox" name="equipment"> Emergency phone not working</label>
+                </td>
+            </tr>
+
+            <!-- Structural Section -->
+            <tr>
+                <th colspan="2">Structural Issues</th>
+            </tr>
+            <tr>
+                <td><label>Structural Issues</label></td>
+                <td class="checkbox-group">
+                    <label><input type="checkbox" name="structural"> Pool surface damaged</label>
+                    <label><input type="checkbox" name="structural"> Tiles loose/broken</label>
+                    <label><input type="checkbox" name="structural"> Deck surface damaged</label>
+                    <label><input type="checkbox" name="structural"> Drainage issues</label>
+                    <label><input type="checkbox" name="structural"> Ladder/rails loose</label>
+                    <label><input type="checkbox" name="structural"> Starting blocks unstable</label>
+                </td>
+            </tr>
+
+            <!-- Maintenance Section -->
+            <tr>
+                <th colspan="2">Maintenance Issues</th>
+            </tr>
+            <tr>
+                <td><label>General Maintenance</label></td>
+                <td class="checkbox-group">
+                    <label><input type="checkbox" name="maintenance"> Changing room issues</label>
+                    <label><input type="checkbox" name="maintenance"> Shower facilities problems</label>
+                    <label><input type="checkbox" name="maintenance"> Lighting issues</label>
+                    <label><input type="checkbox" name="maintenance"> Ventilation problems</label>
+                    <label><input type="checkbox" name="maintenance"> General cleaning needed</label>
+                    <label><input type="checkbox" name="maintenance"> Locker issues</label>
+                </td>
+            </tr>
+
+            <!-- Submit Button -->
+            <tr>
+                <td colspan="2" class="button-group">
+                    <button type="button" id="submitBtn">Submit Inspection</button>
+                </td>
+            </tr>
+        </table>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-app.js";
+        import { getDatabase, ref, set } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-database.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyDMh7n-jYznO2_tMFgrOjW7q_9ONs2cBC4",
+            authDomain: "vitspect.firebaseapp.com",
+            databaseURL: "https://vitspect-default-rtdb.firebaseio.com",
+            projectId: "vitspect",
+            storageBucket: "vitspect.firebasestorage.app",
+            messagingSenderId: "386538978528",
+            appId: "1:386538978528:web:65d2ffd4df8d3c07d96485",
+            measurementId: "G-VKH7KPQ0WL"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+
+        function submitInspection() {
+            const block = document.getElementById('block').value;
+            const poolArea = document.getElementById('poolArea').value;
+
+            if (!block || !poolArea) {
+                alert('Please fill in all location details');
+                return;
+            }
+
+            const location = { block, poolArea };
+            const timestamp = Date.now();
+
+            const waterIssues = Array.from(
+                document.querySelectorAll('input[name="water"]:checked')
+            ).map(cb => cb.parentElement.textContent.trim());
+
+            const equipmentIssues = Array.from(
+                document.querySelectorAll('input[name="equipment"]:checked')
+            ).map(cb => cb.parentElement.textContent.trim());
+
+            const structuralIssues = Array.from(
+                document.querySelectorAll('input[name="structural"]:checked')
+            ).map(cb => cb.parentElement.textContent.trim());
+
+            const maintenanceIssues = Array.from(
+                document.querySelectorAll('input[name="maintenance"]:checked')
+            ).map(cb => cb.parentElement.textContent.trim());
+
+            if (waterIssues.length === 0 && equipmentIssues.length === 0 && 
+                structuralIssues.length === 0 && maintenanceIssues.length === 0) {
+                alert('Please select at least one issue');
+                return;
+            }
+
+            const promises = [];
+
+            if (waterIssues.length > 0) {
+                promises.push(
+                    set(ref(db, `serviceRequests/pool-maintenance/${timestamp}`), {
+                        location,
+                        issues: waterIssues,
+                        status: 'pending',
+                        createdAt: timestamp,
+                        type: 'swimming',
+                        category: 'water'
+                    })
+                );
+            }
+
+            if (equipmentIssues.length > 0) {
+                promises.push(
+                    set(ref(db, `serviceRequests/equipment/${timestamp}`), {
+                        location,
+                        issues: equipmentIssues,
+                        status: 'pending',
+                        createdAt: timestamp,
+                        type: 'swimming'
+                    })
+                );
+            }
+
+            if (structuralIssues.length > 0) {
+                promises.push(
+                    set(ref(db, `serviceRequests/structural/${timestamp}`), {
+                        location,
+                        issues: structuralIssues,
+                        status: 'pending',
+                        createdAt: timestamp,
+                        type: 'swimming'
+                    })
+                );
+            }
+
+            if (maintenanceIssues.length > 0) {
+                promises.push(
+                    set(ref(db, `serviceRequests/maintenance/${timestamp}`), {
+                        location,
+                        issues: maintenanceIssues,
+                        status: 'pending',
+                        createdAt: timestamp,
+                        type: 'swimming'
+                    })
+                );
+            }
+
+            Promise.all(promises)
+                .then(() => {
+                    alert('Inspection submitted successfully!');
+                    window.location.href = '../../dashboard/home2.html';
+                })
+                .catch((error) => {
+                    console.error('Error submitting inspection:', error);
+                    alert('Error submitting inspection. Please try again.');
+                });
+        }
+
+        window.addEventListener('load', function() {
+            const submitBtn = document.getElementById('submitBtn');
+            if (submitBtn) {
+                submitBtn.addEventListener('click', submitInspection);
+            }
+        });
+    </script>
+
+    <style>
+        /* Your existing styles */
+    </style>
+</body>
+
+</html>
