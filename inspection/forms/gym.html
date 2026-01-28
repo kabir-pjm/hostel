@@ -4,92 +4,96 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="../../assets/styles/styles.css">
-    <title>Gym Inspection</title>
-    <link rel="stylesheet" href="../../assets/styles/styles.css">
+    <title>Gym Inspection - VITSPECT</title>
+    <link rel="stylesheet" href="../../assets/styles/styles.css?v=2">
 </head>
 
 <body>
-    <div class="header">
-        <div class="logo">
-            <img src="https://s3-alpha-sig.figma.com/img/ea78/32df/18593a01185ebb9bff9cea97e4c60eac?Expires=1728864000&Key-Pair-Id=APKAQ4GOSFWCVNEHN3O4&Signature=bEZzU1iymV4GH1Ytg1ZBhobsWrr0c2rLsctVNotEhapFLvXdncPmaIpH1e3zd4X-5MKnOLWBryJwHufA98-vhaQ5L93cUhJHatZtkCRVBTkmdY2Q6VOCqIH8qLHDYOOJqpxhNlw9KrKEEw73W35Qk9FaSj3t1lyg3C9VO0dGGejIwQSG--GSJnsoC5q83lbNrZn2d5H4ehnGpGe~6rydSEBgmSFjyLGk0-ntVinClw7hYgU8iVC3ootZ6Avr0eKT-r3kK2f8jLh-jQgUukFOIwFCy4Zu3LMPNhYLYUgSrKTWtVoe1yymD6borKsSHMi9W4fHRK3rKZBYvt7kaRHjPw__" alt="Logo" class="logo">
+    <header class="header">
+        <div class="container header-content">
+            <div class="logo">VITSPECT <span style="font-size: 0.8rem; font-weight: normal; color: #666;">Gym
+                    Inspection</span></div>
+            <nav class="nav-links">
+                <a href="../home.html">Back to Dashboard</a>
+            </nav>
         </div>
-
-        <nav>
-            <a href="../../dashboard/home2.html">Dashboard</a>
-            <a href="room.html">Room</a>
-            <a href="washroom.html">Washroom</a>
-            <a href="mess.html">Mess</a>
-            <a href="gym.html">Gymnasium</a>
-            <a href="swimming.html">Swimming-pool</a>
-            <a href="Lift.html">Lift</a>
-            <a href="../../auth/index.html" class="logout">Logout</a>
-        </nav>
-    </div>
+    </header>
 
     <div class="container">
-        <table>
-            <tr>
-                <th colspan="2">Gym Inspection</th>
-            </tr>
+        <div class="card" style="max-width: 800px; margin: 0 auto;">
+            <form id="inspectionForm">
+                <div class="form-group">
+                    <label for="block">Block</label>
+                    <input type="text" id="block" placeholder="e.g. A" required>
+                </div>
 
-            <!-- Equipment Inspection Section -->
-            <tr>
-                <td><label>Equipment Condition</label></td>
-                <td class="checkbox-group">
-                    <label><input type="checkbox" name="equipment"> Treadmill not working</label>
-                    <label><input type="checkbox" name="equipment"> Elliptical machine malfunctioning</label>
-                    <label><input type="checkbox" name="equipment"> Dumbbells damaged</label>
-                    <label><input type="checkbox" name="equipment"> Cable machine issue</label>
-                </td>
-            </tr>
+                <h3 style="margin-bottom: 10px;">Checklist</h3>
+                <div id="checklistContainer"></div>
 
-            <!-- Safety Inspection Section -->
-            <tr>
-                <td><label>Safety</label></td>
-                <td class="checkbox-group">
-                    <label><input type="checkbox" name="safety"> Emergency exit not accessible</label>
-                    <label><input type="checkbox" name="safety"> Floor is slippery</label>
-                    <label><input type="checkbox" name="safety"> Fire extinguisher missing</label>
-                    <label><input type="checkbox" name="safety"> Safety signs are not visible</label>
-                </td>
-            </tr>
-
-            <!-- Cleanliness Section -->
-            <tr>
-                <td><label>Cleanliness</label></td>
-                <td class="checkbox-group">
-                    <label><input type="checkbox" name="cleaning"> Floors are dirty</label>
-                    <label><input type="checkbox" name="cleaning"> Equipment not sanitized</label>
-                    <label><input type="checkbox" name="cleaning"> Locker room unclean</label>
-                </td>
-            </tr>
-
-            <!-- Comment Box -->
-            <tr>
-                <td><label for="comment">Add a Comment</label></td>
-                <td><textarea id="comment" name="comment" rows="4" placeholder="Enter your comment here..."></textarea></td>
-            </tr>
-
-            <!-- Next Button -->
-            <tr>
-                <td colspan="2" class="button-group">
-                    <button type="submit" onclick="submitInspection(event)">Submit</button>
-                </td>
-            </tr>
-        </table>
+                <button type="submit" class="btn btn-primary" style="width: 100%;">Submit</button>
+            </form>
+        </div>
     </div>
 
-    <script>
-       function submitInspection(event) {
-        event.preventDefault();
-        const checkboxes = document.querySelectorAll('input[type="checkbox"]:checked');
-        const issues = Array.from(checkboxes).map(cb => cb.name || cb.id);
-        
-        console.log('Submitting inspection data:', issues);
-        alert('Inspection submitted successfully!');
-        window.location.href = '../../dashboard/home2.html';
-    }
+    <script type="module">
+        import { db } from "../../firebase.js";
+        import { ref, push, set } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-database.js";
+
+        const checkListItems = [
+            { id: "treadmill", label: "Treadmill Functionality", type: "equipment" },
+            { id: "weights", label: "Weights/Dumbbells", type: "equipment" },
+            { id: "ac", label: "AC/Ventilation", type: "electrical" },
+            { id: "cleanliness", label: "Hygiene", type: "housekeeping" },
+            { id: "lights", label: "Lights", type: "electrical" }
+        ];
+
+        const container = document.getElementById('checklistContainer');
+        checkListItems.forEach(item => {
+            const div = document.createElement('div');
+            div.style.marginBottom = "10px";
+            div.style.padding = "10px";
+            div.style.border = "1px solid var(--light-gray)";
+            div.innerHTML = `<input type="checkbox" name="issues" value="${item.label}" data-type="${item.type}"> ${item.label}`;
+            container.appendChild(div);
+        });
+
+        document.getElementById('inspectionForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const block = document.getElementById('block').value;
+            const checkboxes = document.querySelectorAll('input[name="issues"]:checked');
+
+            try {
+                const promises = [];
+                const timestamp = Date.now();
+                const room = "GYM";
+
+                for (const cb of checkboxes) {
+                    const serviceType = cb.getAttribute('data-type');
+                    const refPath = `InspectionIssues/${block}/${room}/gym`;
+                    const newItemRef = push(ref(db, refPath));
+
+                    const issueData = {
+                        description: `[Gym] ${cb.value} Issue`,
+                        type: serviceType,
+                        status: "pending",
+                        timestamp: timestamp,
+                        location: { block, room: "GYM" }
+                    };
+
+                    promises.push(set(newItemRef, issueData));
+                    const serviceRef = push(ref(db, `serviceRequests/${serviceType}`));
+                    promises.push(set(serviceRef, { ...issueData, source: "inspection", originalRef: refPath }));
+                }
+
+                await Promise.all(promises);
+                if (checkboxes.length) alert("Gym Inspection Submitted!");
+                else alert("Inspection Recorded.");
+                e.target.reset();
+            } catch (error) {
+                console.error(error);
+                alert("Error: " + error.message);
+            }
+        });
     </script>
 </body>
 

@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="../../assets/styles/styles.css">
+    <title>Gym Inspection</title>
+    <link rel="stylesheet" href="../../assets/styles/styles.css">
+</head>
+
+<body>
+    <div class="header">
+        <div class="logo">
+            <img src="https://s3-alpha-sig.figma.com/img/ea78/32df/18593a01185ebb9bff9cea97e4c60eac?Expires=1728864000&Key-Pair-Id=APKAQ4GOSFWCVNEHN3O4&Signature=bEZzU1iymV4GH1Ytg1ZBhobsWrr0c2rLsctVNotEhapFLvXdncPmaIpH1e3zd4X-5MKnOLWBryJwHufA98-vhaQ5L93cUhJHatZtkCRVBTkmdY2Q6VOCqIH8qLHDYOOJqpxhNlw9KrKEEw73W35Qk9FaSj3t1lyg3C9VO0dGGejIwQSG--GSJnsoC5q83lbNrZn2d5H4ehnGpGe~6rydSEBgmSFjyLGk0-ntVinClw7hYgU8iVC3ootZ6Avr0eKT-r3kK2f8jLh-jQgUukFOIwFCy4Zu3LMPNhYLYUgSrKTWtVoe1yymD6borKsSHMi9W4fHRK3rKZBYvt7kaRHjPw__" alt="Logo" class="logo">
+        </div>
+
+        <nav>
+            <a href="../../dashboard/home2.html">Dashboard</a>
+            <a href="room.html">Room</a>
+            <a href="washroom.html">Washroom</a>
+            <a href="mess.html">Mess</a>
+            <a href="gym.html">Gymnasium</a>
+            <a href="swimming.html">Swimming-pool</a>
+            <a href="Lift.html">Lift</a>
+            <a href="../../auth/index.html" class="logout">Logout</a>
+        </nav>
+    </div>
+
+    <div class="container">
+        <table>
+            <tr>
+                <th colspan="2">Gym Inspection</th>
+            </tr>
+
+            <!-- Equipment Inspection Section -->
+            <tr>
+                <td><label>Equipment Condition</label></td>
+                <td class="checkbox-group">
+                    <label><input type="checkbox" name="equipment"> Treadmill not working</label>
+                    <label><input type="checkbox" name="equipment"> Elliptical machine malfunctioning</label>
+                    <label><input type="checkbox" name="equipment"> Dumbbells damaged</label>
+                    <label><input type="checkbox" name="equipment"> Cable machine issue</label>
+                </td>
+            </tr>
+
+            <!-- Safety Inspection Section -->
+            <tr>
+                <td><label>Safety</label></td>
+                <td class="checkbox-group">
+                    <label><input type="checkbox" name="safety"> Emergency exit not accessible</label>
+                    <label><input type="checkbox" name="safety"> Floor is slippery</label>
+                    <label><input type="checkbox" name="safety"> Fire extinguisher missing</label>
+                    <label><input type="checkbox" name="safety"> Safety signs are not visible</label>
+                </td>
+            </tr>
+
+            <!-- Cleanliness Section -->
+            <tr>
+                <td><label>Cleanliness</label></td>
+                <td class="checkbox-group">
+                    <label><input type="checkbox" name="cleaning"> Floors are dirty</label>
+                    <label><input type="checkbox" name="cleaning"> Equipment not sanitized</label>
+                    <label><input type="checkbox" name="cleaning"> Locker room unclean</label>
+                </td>
+            </tr>
+
+            <!-- Comment Box -->
+            <tr>
+                <td><label for="comment">Add a Comment</label></td>
+                <td><textarea id="comment" name="comment" rows="4" placeholder="Enter your comment here..."></textarea></td>
+            </tr>
+
+            <!-- Next Button -->
+            <tr>
+                <td colspan="2" class="button-group">
+                    <button type="submit" onclick="submitInspection(event)">Submit</button>
+                </td>
+            </tr>
+        </table>
+    </div>
+
+    <script>
+       function submitInspection(event) {
+        event.preventDefault();
+        const checkboxes = document.querySelectorAll('input[type="checkbox"]:checked');
+        const issues = Array.from(checkboxes).map(cb => cb.name || cb.id);
+        
+        console.log('Submitting inspection data:', issues);
+        alert('Inspection submitted successfully!');
+        window.location.href = '../../dashboard/home2.html';
+    }
+    </script>
+</body>
+
+</html>

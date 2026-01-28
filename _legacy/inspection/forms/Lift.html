@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lift Inspection</title>
+    <link rel="stylesheet" href="../../assets/styles/styles.css">
+    </head>
+
+<body>
+    <div class="header">
+        <div class="logo-container">
+            <img src="../../assets/images/logo.png" alt="VITSPECT Logo" class="logo">
+            <h1>VITSPECT</h1>
+        </div>
+        <nav>
+            <a href="../../dashboard/home2.html">Dashboard</a>
+            <a href="room.html">Room</a>
+            <a href="washroom.html">Washroom</a>
+            <a href="mess.html">Mess</a>
+            <a href="gym.html">Gymnasium</a>
+            <a href="swimming.html">Swimming-pool</a>
+            <a href="Lift.html">Lift</a>
+            <a href="../../auth/login.html" class="logout">Logout</a>
+        </nav>
+    </div>
+
+    <div class="container">
+        <h2>Lift Inspection Form</h2>
+        
+        <div class="location-details">
+            <label for="block">Block:</label>
+            <input type="text" id="block" required>
+            
+            <label for="liftNumber">Lift Number:</label>
+            <input type="text" id="liftNumber" required>
+        </div>
+
+        <table>
+            <!-- Mechanical Section (For Mechanical Engineer) -->
+            <tr>
+                <th colspan="2">Mechanical Issues</th>
+            </tr>
+            <tr>
+                <td><label>Mechanical Issues</label></td>
+                <td class="checkbox-group">
+                    <label><input type="checkbox" name="mechanical"> Unusual vibration/noise</label>
+                    <label><input type="checkbox" name="mechanical"> Jerky movement</label>
+                    <label><input type="checkbox" name="mechanical"> Not leveling with floor</label>
+                    <label><input type="checkbox" name="mechanical"> Brake system issues</label>
+                    <label><input type="checkbox" name="mechanical"> Cable/pulley system issues</label>
+                </td>
+            </tr>
+
+            <!-- Electrical Section -->
+            <tr>
+                <th colspan="2">Electrical Issues</th>
+            </tr>
+            <tr>
+                <td><label>Electrical Issues</label></td>
+                <td class="checkbox-group">
+                    <label><input type="checkbox" name="electrical"> Control panel malfunction</label>
+                    <label><input type="checkbox" name="electrical"> Floor indicators not working</label>
+                    <label><input type="checkbox" name="electrical"> Cabin lighting issues</label>
+                    <label><input type="checkbox" name="electrical"> Door sensor electrical issues</label>
+                    <label><input type="checkbox" name="electrical"> Emergency alarm system issues</label>
+                </td>
+            </tr>
+
+            <!-- Equipment Section (For Equipment Technician) -->
+            <tr>
+                <th colspan="2">Equipment Issues</th>
+            </tr>
+            <tr>
+                <td><label>Equipment Issues</label></td>
+                <td class="checkbox-group">
+                    <label><input type="checkbox" name="equipment"> Door mechanism issues</label>
+                    <label><input type="checkbox" name="equipment"> Emergency phone malfunction</label>
+                    <label><input type="checkbox" name="equipment"> CCTV system issues</label>
+                    <label><input type="checkbox" name="equipment"> Ventilation system problems</label>
+                </td>
+            </tr>
+
+            <!-- General Maintenance -->
+            <tr>
+                <th colspan="2">General Maintenance Issues</th>
+            </tr>
+            <tr>
+                <td><label>Maintenance Issues</label></td>
+                <td class="checkbox-group">
+                    <label><input type="checkbox" name="maintenance"> General cleaning needed</label>
+                    <label><input type="checkbox" name="maintenance"> Minor repairs needed</label>
+                    <label><input type="checkbox" name="maintenance"> Safety signage issues</label>
+                    <label><input type="checkbox" name="maintenance"> Information displays damaged</label>
+                </td>
+            </tr>
+        </table>
+
+        <div class="button-group">
+            <button type="button" id="submitBtn" class="submit-btn">Submit Inspection</button>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-app.js";
+        import { getDatabase, ref, set } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-database.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyDMh7n-jYznO2_tMFgrOjW7q_9ONs2cBC4",
+            authDomain: "vitspect.firebaseapp.com",
+            databaseURL: "https://vitspect-default-rtdb.firebaseio.com",
+            projectId: "vitspect",
+            storageBucket: "vitspect.firebasestorage.app",
+            messagingSenderId: "386538978528",
+            appId: "1:386538978528:web:65d2ffd4df8d3c07d96485",
+            measurementId: "G-VKH7KPQ0WL"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+
+        function submitInspection() {
+            const block = document.getElementById('block').value;
+            const liftNumber = document.getElementById('liftNumber').value;
+
+            if (!block || !liftNumber) {
+                alert('Please fill in all location details');
+                return;
+            }
+
+            const location = { block, liftNumber };
+            const timestamp = Date.now();
+
+            const mechanicalIssues = Array.from(
+                document.querySelectorAll('input[name="mechanical"]:checked')
+            ).map(cb => cb.parentElement.textContent.trim());
+
+            const electricalIssues = Array.from(
+                document.querySelectorAll('input[name="electrical"]:checked')
+            ).map(cb => cb.parentElement.textContent.trim());
+
+            const equipmentIssues = Array.from(
+                document.querySelectorAll('input[name="equipment"]:checked')
+            ).map(cb => cb.parentElement.textContent.trim());
+
+            const maintenanceIssues = Array.from(
+                document.querySelectorAll('input[name="maintenance"]:checked')
+            ).map(cb => cb.parentElement.textContent.trim());
+
+            if (mechanicalIssues.length === 0 && electricalIssues.length === 0 && 
+                equipmentIssues.length === 0 && maintenanceIssues.length === 0) {
+                alert('Please select at least one issue');
+                return;
+            }
+
+            const promises = [];
+
+            if (mechanicalIssues.length > 0) {
+                promises.push(
+                    set(ref(db, `serviceRequests/mechanical/${timestamp}`), {
+                        location,
+                        issues: mechanicalIssues,
+                        status: 'pending',
+                        createdAt: timestamp,
+                        type: 'lift',
+                        assignedTo: 'mechanical'
+                    })
+                );
+            }
+
+            if (electricalIssues.length > 0) {
+                promises.push(
+                    set(ref(db, `serviceRequests/electrical/${timestamp}`), {
+                        location,
+                        issues: electricalIssues,
+                        status: 'pending',
+                        createdAt: timestamp,
+                        type: 'lift',
+                        assignedTo: 'electrical'
+                    })
+                );
+            }
+
+            if (equipmentIssues.length > 0) {
+                promises.push(
+                    set(ref(db, `serviceRequests/equipment/${timestamp}`), {
+                        location,
+                        issues: equipmentIssues,
+                        status: 'pending',
+                        createdAt: timestamp,
+                        type: 'lift',
+                        assignedTo: 'equipment'
+                    })
+                );
+            }
+
+            if (maintenanceIssues.length > 0) {
+                promises.push(
+                    set(ref(db, `serviceRequests/maintenance/${timestamp}`), {
+                        location,
+                        issues: maintenanceIssues,
+                        status: 'pending',
+                        createdAt: timestamp,
+                        type: 'lift',
+                        assignedTo: 'maintenance'
+                    })
+                );
+            }
+
+            Promise.all(promises)
+                .then(() => {
+                    alert('Inspection submitted successfully!');
+                    window.location.href = '../../dashboard/home2.html';
+                })
+                .catch((error) => {
+                    console.error('Error submitting inspection:', error);
+                    alert('Error submitting inspection. Please try again.');
+                });
+        }
+
+        window.addEventListener('load', function() {
+            const submitBtn = document.getElementById('submitBtn');
+            if (submitBtn) {
+                submitBtn.addEventListener('click', submitInspection);
+                console.log('Submit button listener added');
+            } else {
+                console.error('Submit button not found');
+            }
+        });
+    </script>
+
+    <style>
+        .location-details {
+            margin: 20px 0;
+            padding: 20px;
+            background: #f5f5f5;
+            border-radius: 8px;
+        }
+
+        .location-details label {
+            margin-right: 10px;
+        }
+
+        .location-details input {
+            margin-right: 20px;
+            padding: 5px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+
+        .checkbox-group {
+            padding: 10px;
+        }
+
+        .checkbox-group h4 {
+            margin: 15px 0 5px 0;
+            color: #666;
+        }
+
+        .checkbox-group label {
+            display: block;
+            margin: 5px 0;
+        }
+
+        .button-group {
+            text-align: center;
+            padding: 20px;
+            margin-top: 20px;
+        }
+
+        .submit-btn {
+            padding: 12px 24px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: background-color 0.3s ease;
+        }
+
+        .submit-btn:hover {
+            background-color: #45a049;
+        }
+
+        .submit-btn:active {
+            transform: translateY(1px);
+        }
+    </style>
+</body>
+
+</html>

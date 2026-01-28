@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Inspector Dashboard - VITSPECT</title>
+    <link rel="stylesheet" href="../assets/styles/styles.css?v=2">
+    <style>
+        .inspection-card {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            text-align: center;
+            transition: transform 0.2s;
+            cursor: pointer;
+            border: 2px solid transparent;
+        }
+
+        .inspection-card:hover {
+            transform: translateY(-5px);
+            border-color: var(--primary-color);
+        }
+
+        .icon {
+            font-size: 3rem;
+            margin-bottom: 10px;
+            display: block;
+        }
+    </style>
+</head>
+
+<body>
+    <header class="header">
+        <div class="container header-content">
+            <div class="logo">VITSPECT <span style="font-size: 0.8rem; font-weight: normal; color: #666;">Inspector
+                    Portal</span></div>
+            <nav class="nav-links">
+                <a href="#" id="logoutBtn">Logout</a>
+            </nav>
+        </div>
+    </header>
+
+    <div class="container">
+        <h2 style="margin-bottom: 30px; text-align: center; color: var(--secondary-color);">Select Inspection Area</h2>
+
+        <div class="dashboard-grid">
+            <a href="forms/room.html" class="inspection-card">
+                <span class="icon">🛏️</span>
+                <h3>Room Inspection</h3>
+            </a>
+            <a href="forms/washroom.html" class="inspection-card">
+                <span class="icon">🚿</span>
+                <h3>Washroom Inspection</h3>
+            </a>
+            <a href="forms/mess.html" class="inspection-card">
+                <span class="icon">🍽️</span>
+                <h3>Mess Inspection</h3>
+            </a>
+            <a href="forms/gym.html" class="inspection-card">
+                <span class="icon">🏋️</span>
+                <h3>Gym Inspection</h3>
+            </a>
+            <a href="forms/lift.html" class="inspection-card">
+                <span class="icon">🛗</span>
+                <h3>Lift Inspection</h3>
+            </a>
+            <a href="forms/swimming.html" class="inspection-card">
+                <span class="icon">🏊</span>
+                <h3>Swimming Pool Inspection</h3>
+            </a>
+        </div>
+    </div>
+
+    <script type="module">
+        import { auth } from "../firebase.js";
+        import { signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-auth.js";
+
+        onAuthStateChanged(auth, (user) => {
+            if (!user) {
+                window.location.href = "../auth/login.html";
+            }
+        });
+
+        document.getElementById('logoutBtn').addEventListener('click', () => {
+            signOut(auth);
+        });
+    </script>
+</body>
+
+</html>

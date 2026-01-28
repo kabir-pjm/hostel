@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Dashboard - VITSPECT</title>
+    <link rel="stylesheet" href="../assets/styles/styles.css?v=2">
+    <style>
+        .tabs {
+            display: flex;
+            margin-bottom: 20px;
+            border-bottom: 2px solid var(--light-gray);
+        }
+
+        .tab {
+            padding: 10px 20px;
+            cursor: pointer;
+            font-weight: 500;
+            color: var(--secondary-color);
+            border-bottom: 2px solid transparent;
+            margin-bottom: -2px;
+        }
+
+        .tab:hover {
+            color: var(--primary-color);
+        }
+
+        .tab.active {
+            color: var(--primary-color);
+            border-bottom: 2px solid var(--primary-color);
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .complaint-card {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+            margin-bottom: 15px;
+            border-left: 5px solid var(--light-gray);
+        }
+
+        .complaint-card.pending {
+            border-left-color: var(--warning-color);
+        }
+
+        .complaint-card.resolved {
+            border-left-color: var(--success-color);
+        }
+
+        .complaint-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+        }
+
+        .complaint-meta {
+            font-size: 0.9rem;
+            color: #666;
+        }
+    </style>
+</head>
+
+<body>
+    <header class="header">
+        <div class="container header-content">
+            <div class="logo">VITSPECT <span style="font-size: 0.8rem; font-weight: normal; color: #666;">Student
+                    Portal</span></div>
+            <nav class="nav-links">
+                <a href="#" id="logoutBtn">Logout</a>
+            </nav>
+        </div>
+    </header>
+
+    <div class="container">
+        <div class="tabs">
+            <div class="tab active" onclick="switchTab('report')">Report Issue</div>
+            <div class="tab" onclick="switchTab('history')">My Complaints</div>
+        </div>
+
+        <!-- REPORT ISSUE TAB -->
+        <div id="report" class="tab-content active">
+            <div class="card" style="max-width: 600px; margin: 0 auto;">
+                <h2 style="margin-bottom: 20px; color: var(--primary-color);">Report a New Issue</h2>
+                <form id="complaintForm">
+                    <div class="form-group">
+                        <label for="type">Issue Type</label>
+                        <select id="type" required>
+                            <option value="" disabled selected>Select Issue Type</option>
+                            <option value="electrical">Electrical</option>
+                            <option value="plumbing">Plumbing</option>
+                            <option value="carpentry">Carpentry</option>
+                            <option value="housekeeping">Housekeeping</option>
+                            <option value="mechanical">Mechanical</option>
+                            <option value="equipment">Equipment</option>
+                        </select>
+                    </div>
+
+                    <div style="display: flex; gap: 20px;">
+                        <div class="form-group" style="flex: 1;">
+                            <label for="block">Block</label>
+                            <input type="text" id="block" placeholder="e.g. A" required>
+                        </div>
+                        <div class="form-group" style="flex: 1;">
+                            <label for="room">Room Number</label>
+                            <input type="text" id="room" placeholder="e.g. 303" required>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="description">Description</label>
+                        <textarea id="description" rows="4" placeholder="Describe the issue in detail..."
+                            required></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="image">Upload Image (Optional)</label>
+                        <input type="file" id="image" accept="image/*">
+                    </div>
+
+                    <button type="submit" class="btn btn-primary" style="width: 100%;">Submit Complaint</button>
+                    <p id="progressMsg" style="text-align: center; margin-top: 10px; display: none;">Submitting...</p>
+                </form>
+            </div>
+        </div>
+
+        <!-- MY COMPLAINTS TAB -->
+        <div id="history" class="tab-content">
+            <h2 style="margin-bottom: 20px;">My Complaints</h2>
+            <div id="complaintsList">
+                <p>Loading complaints...</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- UTILS -->
+    <script>
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+
+            // Activate clicked
+            const clickedTab = Array.from(document.querySelectorAll('.tab')).find(t => t.innerText.toLowerCase().includes(tabName === 'history' ? 'complaints' : 'report'));
+            if (clickedTab) clickedTab.classList.add('active');
+
+            document.getElementById(tabName).classList.add('active');
+
+            if (tabName === 'history') {
+                window.loadComplaints();
+            }
+        }
+    </script>
+
+    <script type="module">
+        import { auth, db } from "../firebase.js";
+        import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-auth.js";
+        import { ref as dbRef, push, set, query, orderByChild, equalTo, onValue } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-database.js";
+
+        let currentUser = null;
+
+        // Auth Listener
+        onAuthStateChanged(auth, (user) => {
+            if (user) {
+                currentUser = user;
+                window.loadComplaints();
+            } else {
+                window.location.href = "../auth/login.html";
+            }
+        });
+
+        // Logout
+        document.getElementById('logoutBtn').addEventListener('click', () => {
+            signOut(auth);
+        });
+
+        // Helper: Compress Image to Base64
+        function compressImage(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.readAsDataURL(file);
+                reader.onload = (event) => {
+                    const img = new Image();
+                    img.src = event.target.result;
+                    img.onload = () => {
+                        const canvas = document.createElement('canvas');
+                        const MAX_WIDTH = 800;
+                        const scaleSize = MAX_WIDTH / img.width;
+                        canvas.width = MAX_WIDTH;
+                        canvas.height = img.height * scaleSize;
+
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+                        // Convert to Base64 (JPEG at 0.7 quality)
+                        resolve(canvas.toDataURL('image/jpeg', 0.7));
+                    };
+                    img.onerror = (err) => reject(err);
+                };
+                reader.onerror = (err) => reject(err);
+            });
+        }
+
+        // Submit Complaint
+        document.getElementById('complaintForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!currentUser) return alert("Not logged in");
+
+            const btn = e.target.querySelector('button');
+            const progress = document.getElementById('progressMsg');
+
+            btn.disabled = true;
+            progress.style.display = 'block';
+            progress.innerText = "Processing...";
+
+            try {
+                const type = document.getElementById('type').value;
+                const block = document.getElementById('block').value;
+                const room = document.getElementById('room').value;
+                const description = document.getElementById('description').value;
+                const file = document.getElementById('image').files[0];
+
+                let imageUrl = "";
+
+                // Convert Image to Base64 if exists
+                if (file) {
+                    progress.innerText = "Compressing Image...";
+                    try {
+                        imageUrl = await compressImage(file);
+                    } catch (err) {
+                        console.error("Image error", err);
+                        alert("Error processing image. Submitting without image.");
+                    }
+                }
+
+                progress.innerText = "Submitting...";
+
+                // Push to DB
+                const newComplaintRef = push(dbRef(db, 'complaints'));
+                await set(newComplaintRef, {
+                    uid: currentUser.uid,
+                    type: type,
+                    description: description,
+                    location: {
+                        block: block,
+                        room: room
+                    },
+                    imageUrl: imageUrl, // Stored directly as string
+                    status: "pending",
+                    timestamp: Date.now()
+                });
+
+                alert("Complaint Submitted Successfully!");
+                e.target.reset();
+                switchTab('history');
+
+            } catch (error) {
+                console.error(error);
+                alert("Error submitting complaint: " + error.message);
+            } finally {
+                btn.disabled = false;
+                progress.style.display = 'none';
+            }
+        });
+
+        // Load Complaints
+        window.loadComplaints = () => {
+            if (!currentUser) return;
+            const container = document.getElementById('complaintsList');
+            container.innerHTML = '<p>Loading...</p>';
+
+            // We need to query by UID. Ideally we index by UID. 
+            // Querying: 'complaints' where 'uid' == currentUser.uid
+            const q = query(dbRef(db, 'complaints'), orderByChild('uid'), equalTo(currentUser.uid));
+
+            onValue(q, (snapshot) => {
+                container.innerHTML = '';
+                if (snapshot.exists()) {
+                    const data = snapshot.val();
+                    // Convert object to array and reverse (newest first)
+                    const list = Object.entries(data).map(([key, val]) => ({ id: key, ...val })).reverse();
+
+                    list.forEach(c => {
+                        const date = new Date(c.timestamp).toLocaleString();
+                        const statusClass = c.status === 'resolved' ? 'resolved' : 'pending';
+
+                        let html = `
+                            <div class="complaint-card ${statusClass}">
+                                <div class="complaint-header">
+                                    <h3 style="text-transform: capitalize;">${c.type} Issue</h3>
+                                    <span class="status-badge status-${statusClass}">${c.status}</span>
+                                </div>
+                                <div class="complaint-meta">
+                                    <strong>Block:</strong> ${c.location.block}, <strong>Room:</strong> ${c.location.room} <br>
+                                    <strong>Date:</strong> ${date}
+                                </div>
+                                <p style="margin: 10px 0;">${c.description}</p>
+                        `;
+
+                        if (c.imageUrl) {
+                            html += `<div style="margin-top: 10px;"><a href="${c.imageUrl}" target="_blank" style="color: var(--primary-color);">View Image</a></div>`;
+                        }
+
+                        if (c.status === 'resolved') {
+                            html += `
+                                <div style="margin-top: 10px; background: #f9f9f9; padding: 10px; border-radius: 5px; font-size: 0.9em;">
+                                    <strong>Resolved By:</strong> ${c.resolvedBy || 'Service'} <br>
+                                    <strong>Time Taken:</strong> ${c.timeTaken || '?'} hrs <br>
+                                    <strong>Remarks:</strong> ${c.remarks || 'No remarks'}
+                                </div>
+                            `;
+                        }
+
+                        html += `</div>`;
+                        container.innerHTML += html;
+                    });
+                } else {
+                    container.innerHTML = '<p>No complaints found.</p>';
+                }
+            });
+        };
+    </script>
+</body>
+
+</html>

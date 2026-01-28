@@ -1,80 +1,112 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="../../assets/styles/styles.css">
-    <title>VITSPECT - Sign Up</title>
+    <title>Sign Up - VITSPECT</title>
+    <link rel="stylesheet" href="../assets/styles/styles.css?v=2">
 </head>
+
 <body>
-    <div class="header">
-        <div class="logo-container">
-            <img src="../../assets/images/logo.png" alt="VITSPECT Logo" class="logo">
-            <h1>VITSPECT</h1>
+    <header class="header">
+        <div class="container header-content">
+            <a href="../index.html" class="logo">VITSPECT</a>
+        </div>
+    </header>
+
+    <div class="container">
+        <div class="card auth-container">
+            <h2 class="auth-title">Sign Up</h2>
+            <form id="signupForm">
+                <div class="form-group">
+                    <label for="email">Email</label>
+                    <input type="email" id="email" required>
+                </div>
+                <div class="form-group">
+                    <label for="password">Password</label>
+                    <input type="password" id="password" required>
+                </div>
+                <div class="form-group">
+                    <label for="role">Role</label>
+                    <select id="role" required>
+                        <option value="" disabled selected>Select your role</option>
+                        <option value="student">Student</option>
+                        <option value="inspector">Inspector</option>
+                        <option value="service">Service Provider</option>
+                        <option value="admin">Admin</option>
+                    </select>
+                </div>
+
+                <!-- Extra field for Service Provider (Hidden by default) -->
+                <div class="form-group" id="serviceTypeGroup" style="display: none;">
+                    <label for="serviceType">Service Type</label>
+                    <select id="serviceType">
+                        <option value="electrical">Electrical</option>
+                        <option value="plumbing">Plumbing</option>
+                        <option value="carpentry">Carpentry</option>
+                        <option value="housekeeping">Housekeeping</option>
+                        <option value="mechanical">Mechanical</option>
+                        <option value="equipment">Equipment</option>
+                    </select>
+                </div>
+
+                <button type="submit" class="btn btn-primary" style="width: 100%;">Sign Up</button>
+            </form>
+            <p style="margin-top: 15px;">
+                Already have an account? <a href="login.html" style="color: var(--primary-color);">Login</a>
+            </p>
         </div>
     </div>
 
-    <div class="signup-container">
-        <h2>Create Account</h2>
-        <form class="signup-form" id="signupForm">
-            <div class="form-group">
-                <label for="fullname">Full Name</label>
-                <input type="text" id="fullname" name="fullname" required placeholder="Enter your full name">
-            </div>
+    <script type="module">
+        import { auth, db } from "../firebase.js";
+        import { createUserWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-auth.js";
+        import { ref, set } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-database.js";
 
-            <div class="form-group">
-                <label for="regno">Registration Number</label>
-                <input type="text" id="regno" name="regno" required placeholder="Enter your registration number">
-            </div>
+        const roleSelect = document.getElementById('role');
+        const serviceTypeGroup = document.getElementById('serviceTypeGroup');
 
-            <div class="form-group">
-                <label for="email">Email Address</label>
-                <input type="email" id="email" name="email" required placeholder="Enter your VIT email">
-            </div>
-
-            <div class="form-group">
-                <label for="phone">Phone Number</label>
-                <input type="tel" id="phone" name="phone" required placeholder="Enter your phone number">
-            </div>
-
-            <div class="form-group">
-                <label for="password">Password</label>
-                <input type="password" id="password" name="password" required placeholder="Create a password">
-            </div>
-
-            <div class="form-group">
-                <label for="confirmPassword">Confirm Password</label>
-                <input type="password" id="confirmPassword" name="confirmPassword" required placeholder="Confirm your password">
-            </div>
-
-            <button type="submit" class="submit-button">Create Account</button>
-        </form>
-        <div class="login-link">
-            <p>Already have an account? <a href="login.html">Login here</a></p>
-        </div>
-    </div>
-
-    <script>
-        document.getElementById("signupForm").addEventListener("submit", function(event) {
-            event.preventDefault();
-            
-            const password = document.getElementById("password").value;
-            const confirmPassword = document.getElementById("confirmPassword").value;
-            const email = document.getElementById("email").value;
-            
-            if (!email.endsWith("@vitstudent.ac.in")) {
-                alert("Please use your VIT email address");
-                return;
+        roleSelect.addEventListener('change', (e) => {
+            if (e.target.value === 'service') {
+                serviceTypeGroup.style.display = 'block';
+            } else {
+                serviceTypeGroup.style.display = 'none';
             }
-            
-            if (password !== confirmPassword) {
-                alert("Passwords do not match!");
-                return;
+        });
+
+        document.getElementById('signupForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            const role = document.getElementById('role').value;
+            const serviceType = document.getElementById('serviceType').value;
+
+            try {
+                const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+                const user = userCredential.user;
+
+                // Save user data to DB
+                // For service providers, we save their specific service type
+                const userData = {
+                    email: email,
+                    role: role
+                };
+
+                if (role === 'service') {
+                    userData.serviceType = serviceType;
+                }
+
+                await set(ref(db, 'users/' + user.uid), userData);
+
+                alert("Signup Successful! Please Login.");
+                window.location.href = 'login.html';
+
+            } catch (error) {
+                alert("Signup Failed: " + error.message);
             }
-            
-            alert("Account created successfully!");
-            window.location.href = "login.html";
         });
     </script>
 </body>
+
 </html>

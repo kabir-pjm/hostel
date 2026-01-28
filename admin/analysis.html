@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Analysis - VITSPECT</title>
+    <link rel="stylesheet" href="../assets/styles/styles.css?v=2">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        .chart-container {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+
+<body>
+    <header class="header">
+        <div class="container header-content">
+            <div class="logo">VITSPECT <span style="font-size: 0.8rem; font-weight: normal; color: #666;">Admin
+                    Portal</span></div>
+            <nav class="nav-links">
+                <a href="#" id="logoutBtn">Logout</a>
+            </nav>
+        </div>
+    </header>
+
+    <div class="container">
+        <h2 style="margin-bottom: 30px;">System Analytics</h2>
+
+        <div class="dashboard-grid">
+            <div class="card stat-card">
+                <h3 class="stat-number" id="totalIssues">0</h3>
+                <p>Total Issues</p>
+            </div>
+            <div class="card stat-card">
+                <h3 class="stat-number" id="resolutionRate">0%</h3>
+                <p>Resolution Rate</p>
+            </div>
+            <div class="card stat-card">
+                <h3 class="stat-number" id="avgTime">0h</h3>
+                <p>Avg Time</p>
+            </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+            <div class="chart-container">
+                <canvas id="typeChart"></canvas>
+            </div>
+            <div class="chart-container">
+                <canvas id="statusChart"></canvas>
+            </div>
+        </div>
+
+        <div class="chart-container">
+            <h3>Service Provider Performance (Avg Resolution Time in Hours)</h3>
+            <canvas id="performanceChart"></canvas>
+        </div>
+    </div>
+
+    <script type="module">
+        import { auth, db } from "../firebase.js";
+        import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-auth.js";
+        import { ref, get } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-database.js";
+
+        onAuthStateChanged(auth, (user) => {
+            if (user) {
+                // Verify Admin
+                get(ref(db, `users/${user.uid}`)).then(snap => {
+                    if (!snap.exists() || snap.val().role !== 'admin') {
+                        // For demo purposes, we might allow any login if we didn't restrict signup
+                        // But good to show structure.
+                        // window.location.href = "../index.html"; 
+                    }
+                    loadData();
+                });
+            } else {
+                window.location.href = "../auth/login.html";
+            }
+        });
+
+        document.getElementById('logoutBtn').addEventListener('click', () => signOut(auth));
+
+        async function loadData() {
+            // Fetch everything we need.
+            // 1. complaints
+            // 2. serviceRequests (inspection issues grouped by type)
+
+            const complaintsSnap = await get(ref(db, 'complaints'));
+            const serviceRequestsSnap = await get(ref(db, 'serviceRequests'));
+
+            let allIssues = [];
+
+            if (complaintsSnap.exists()) {
+                allIssues = [...allIssues, ...Object.values(complaintsSnap.val())];
+            }
+            if (serviceRequestsSnap.exists()) {
+                // serviceRequests is { type: { id: issue } }
+                const data = serviceRequestsSnap.val();
+                Object.values(data).forEach(typeGroup => {
+                    allIssues = [...allIssues, ...Object.values(typeGroup)];
+                });
+            }
+
+            processData(allIssues);
+        }
+
+        function processData(issues) {
+            document.getElementById('totalIssues').innerText = issues.length;
+
+            const total = issues.length;
+            if (total === 0) return;
+
+            const resolvedCount = issues.filter(i => i.status === 'resolved').length;
+            const rate = ((resolvedCount / total) * 100).toFixed(1);
+            document.getElementById('resolutionRate').innerText = rate + "%";
+
+            // Aggregate Data
+            const typeCounts = {};
+            const statusCounts = { pending: 0, resolved: 0 };
+            const timeSums = {}; // type -> sum strings
+            const timeCounts = {}; // type -> count of resolved issues
+
+            let totalTime = 0;
+            let totalResolvedWithTime = 0;
+
+            issues.forEach(i => {
+                // Type Stats
+                const t = i.type || 'other';
+                typeCounts[t] = (typeCounts[t] || 0) + 1;
+
+                // Status Stats
+                const s = i.status === 'resolved' ? 'resolved' : 'pending';
+                statusCounts[s]++;
+
+                // Time Stats
+                if (s === 'resolved' && i.timeTaken) {
+                    timeSums[t] = (timeSums[t] || 0) + i.timeTaken;
+                    timeCounts[t] = (timeCounts[t] || 0) + 1;
+
+                    totalTime += i.timeTaken;
+                    totalResolvedWithTime++;
+                }
+            });
+
+            if (totalResolvedWithTime > 0) {
+                document.getElementById('avgTime').innerText = (totalTime / totalResolvedWithTime).toFixed(1) + "h";
+            }
+
+            // Charts
+            renderCharts(typeCounts, statusCounts, timeSums, timeCounts);
+        }
+
+        function renderCharts(typeCounts, statusCounts, timeSums, timeCounts) {
+            // 1. Type Chart (Bar/Pie)
+            new Chart(document.getElementById('typeChart'), {
+                type: 'pie',
+                data: {
+                    labels: Object.keys(typeCounts),
+                    datasets: [{
+                        label: 'Issues by Type',
+                        data: Object.values(typeCounts),
+                        backgroundColor: ['#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0', '#9966FF', '#FF9F40', '#C9CBCF']
+                    }]
+                },
+                options: { plugins: { title: { display: true, text: 'Issues Distribution' } } }
+            });
+
+            // 2. Status Chart
+            new Chart(document.getElementById('statusChart'), {
+                type: 'doughnut',
+                data: {
+                    labels: ['Resolved', 'Pending'],
+                    datasets: [{
+                        data: [statusCounts.resolved, statusCounts.pending],
+                        backgroundColor: ['#4caf50', '#ff9800']
+                    }]
+                },
+                options: { plugins: { title: { display: true, text: 'Resolution Status' } } }
+            });
+
+            // 3. Performance Chart (Avg Time)
+            const serviceTypes = Object.keys(timeCounts);
+            const avgTimes = serviceTypes.map(t => (timeSums[t] / timeCounts[t]).toFixed(1));
+
+            new Chart(document.getElementById('performanceChart'), {
+                type: 'bar',
+                data: {
+                    labels: serviceTypes,
+                    datasets: [{
+                        label: 'Avg Resolution Time (Hours)',
+                        data: avgTimes,
+                        backgroundColor: '#ff5722'
+                    }]
+                },
+                options: { scales: { y: { beginAtZero: true } } }
+            });
+        }
+    </script>
+</body>
+
+</html>

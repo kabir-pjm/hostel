@@ -4,275 +4,177 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Room Inspection</title>
-    <link rel="stylesheet" href="../../assets/styles/styles.css">
+    <title>Room Inspection - VITSPECT</title>
+    <link rel="stylesheet" href="../../assets/styles/styles.css?v=2">
 </head>
 
 <body>
-    <div class="header">
-        <div class="logo-container">
-            <img src="../../assets/images/logo.png" alt="VITSPECT Logo" class="logo">
-            <h1>VITSPECT</h1>
+    <header class="header">
+        <div class="container header-content">
+            <div class="logo">VITSPECT <span style="font-size: 0.8rem; font-weight: normal; color: #666;">Room
+                    Inspection</span></div>
+            <nav class="nav-links">
+                <a href="../home.html">Back to Dashboard</a>
+            </nav>
         </div>
-        <nav>
-            <a href="../../dashboard/home2.html">Dashboard</a>
-            <a href="room.html">Room</a>
-            <a href="washroom.html">Washroom</a>
-            <a href="mess.html">Mess</a>
-            <a href="gym.html">Gymnasium</a>
-            <a href="swimming.html">Swimming-pool</a>
-            <a href="Lift.html">Lift</a>
-            <a href="../../auth/login.html" class="logout">Logout</a>
-        </nav>
-    </div>
+    </header>
 
     <div class="container">
-        <h2>Room Inspection Form</h2>
-        
-        <!-- Location Details -->
-        <div class="location-details">
-            <label for="block">Block:</label>
-            <input type="text" id="block" required>
-            
-            <label for="floor">Floor:</label>
-            <input type="text" id="floor" required>
-            
-            <label for="room">Room:</label>
-            <input type="text" id="room" required>
-        </div>
-
-        <table>
-            <!-- Electricity Section -->
-            <tr>
-                <th colspan="2">Electrical Issues</th>
-            </tr>
-            <tr>
-                <td><label>Electrical Issues</label></td>
-                <td class="checkbox-group">
-                    <label><input type="checkbox" name="electricity"> Fan not working</label>
-                    <label><input type="checkbox" name="electricity"> AC not cooling</label>
-                    <label><input type="checkbox" name="electricity"> Lights not working</label>
-                    <label><input type="checkbox" name="electricity"> Power outlets faulty</label>
-                    
-                    <label><input type="checkbox" id="switchboardCheckbox"> Switchboard Issues</label>
-                    <div class="sub-checkbox-group" id="switchboardSubCheckboxes">
-                        <label><input type="checkbox" name="electricity"> Regulator not working</label>
-                        <label><input type="checkbox" name="electricity"> Switches broken</label>
+        <div class="card" style="max-width: 800px; margin: 0 auto;">
+            <form id="inspectionForm">
+                <h3 style="margin-bottom: 20px;">Location Details</h3>
+                <div style="display: flex; gap: 20px; margin-bottom: 20px;">
+                    <div class="form-group" style="flex: 1;">
+                        <label for="block">Block</label>
+                        <input type="text" id="block" placeholder="e.g. A" required>
                     </div>
-                </td>
-            </tr>
+                    <div class="form-group" style="flex: 1;">
+                        <label for="room">Room Number</label>
+                        <input type="text" id="room" placeholder="e.g. 303" required>
+                    </div>
+                </div>
 
-            <!-- Carpentry Section -->
-            <tr>
-                <th colspan="2">Carpentry Issues</th>
-            </tr>
-            <tr>
-                <td><label>Furniture Issues</label></td>
-                <td class="checkbox-group">
-                    <label><input type="checkbox" name="carpentry"> Door damaged</label>
-                    <label><input type="checkbox" name="carpentry"> Window broken</label>
-                    <label><input type="checkbox" name="carpentry"> Chair broken</label>
-                    <label><input type="checkbox" name="carpentry"> Table damaged</label>
-                    <label><input type="checkbox" name="carpentry"> Bed frame issues</label>
-                </td>
-            </tr>
+                <h3 style="margin-bottom: 10px;">Checklist</h3>
+                <p style="margin-bottom: 20px; font-size: 0.9em; color: #666;">Check ONLY the items that have
+                    issues/defects.</p>
 
-            <!-- Maintenance Section -->
-            <tr>
-                <th colspan="2">Maintenance Issues</th>
-            </tr>
-            <tr>
-                <td><label>General Maintenance</label></td>
-                <td class="checkbox-group">
-                    <label><input type="checkbox" name="maintenance"> Wall paint peeling</label>
-                    <label><input type="checkbox" name="maintenance"> Floor damaged</label>
-                    <label><input type="checkbox" name="maintenance"> Ceiling leakage</label>
-                    <label><input type="checkbox" name="maintenance"> General cleaning needed</label>
-                </td>
-            </tr>
+                <div id="checklistContainer">
+                    <!-- Dynamic Items will be here -->
+                </div>
 
-            <!-- Submit Button -->
-            <tr>
-                <td colspan="2" class="button-group">
-                    <button type="button" id="submitBtn">Submit Inspection</button>
-                </td>
-            </tr>
-        </table>
+                <div class="form-group" style="margin-top: 20px;">
+                    <label for="notes">Additional Notes</label>
+                    <textarea id="notes" rows="3"></textarea>
+                </div>
+
+                <button type="submit" class="btn btn-primary" style="width: 100%;">Submit Inspection Report</button>
+            </form>
+        </div>
     </div>
 
     <script type="module">
-        // Import Firebase modules
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-app.js";
-        import { getDatabase, ref, set } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-database.js";
+        import { db } from "../../firebase.js";
+        import { ref, push, set } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-database.js";
 
-        // Your web app's Firebase configuration
-        const firebaseConfig = {
-            apiKey: "AIzaSyDMh7n-jYznO2_tMFgrOjW7q_9ONs2cBC4",
-            authDomain: "vitspect.firebaseapp.com",
-            databaseURL: "https://vitspect-default-rtdb.firebaseio.com",
-            projectId: "vitspect",
-            storageBucket: "vitspect.firebasestorage.app",
-            messagingSenderId: "386538978528",
-            appId: "1:386538978528:web:65d2ffd4df8d3c07d96485",
-            measurementId: "G-VKH7KPQ0WL"
-        };
+        // Checklist Configuration
+        const checkListItems = [
+            { id: "bed", label: "Bed Condition" },
+            { id: "table", label: "Table Condition" },
+            { id: "chair", label: "Chair Condition" },
+            { id: "cleanliness", label: "Cleanliness" },
+            { id: "windows", label: "Windows" },
+            { id: "fan", label: "Fan" },
+            { id: "board", label: "Electrical Board" },
+            { id: "lights", label: "Lights" }
+        ];
 
-        // Initialize Firebase
-        const app = initializeApp(firebaseConfig);
-        const db = getDatabase(app);
+        // Render Checklist
+        const container = document.getElementById('checklistContainer');
+        checkListItems.forEach(item => {
+            const div = document.createElement('div');
+            div.style.marginBottom = "10px";
+            div.style.padding = "10px";
+            div.style.border = "1px solid var(--light-gray)";
+            div.style.borderRadius = "5px";
+            div.style.display = "flex";
+            div.style.alignItems = "center";
+            div.style.gap = "10px";
 
-        // Function to submit inspection data
-        function submitInspection() {
-            console.log("Submit function called"); // Debug log
+            div.innerHTML = `
+                <input type="checkbox" id="${item.id}" name="issues" value="${item.label}" style="width: auto; margin: 0;">
+                <label for="${item.id}" style="margin: 0; flex: 1; cursor: pointer;">${item.label}</label>
+            `;
+            container.appendChild(div);
+        });
 
-            // Get location details
+        // Submit Handler
+        document.getElementById('inspectionForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
             const block = document.getElementById('block').value;
-            const floor = document.getElementById('floor').value;
             const room = document.getElementById('room').value;
+            const notes = document.getElementById('notes').value;
 
-            // Validate location details
-            if (!block || !floor || !room) {
-                alert('Please fill in all location details');
-                return;
-            }
+            const selectedIssues = [];
+            const checkboxes = document.querySelectorAll('input[name="issues"]:checked');
 
-            const location = { block, floor, room };
-            const timestamp = Date.now();
-
-            // Collect issues by type
-            const electricalIssues = Array.from(
-                document.querySelectorAll('input[name="electricity"]:checked')
-            ).map(cb => cb.parentElement.textContent.trim());
-
-            const carpentryIssues = Array.from(
-                document.querySelectorAll('input[name="carpentry"]:checked')
-            ).map(cb => cb.parentElement.textContent.trim());
-
-            const maintenanceIssues = Array.from(
-                document.querySelectorAll('input[name="maintenance"]:checked')
-            ).map(cb => cb.parentElement.textContent.trim());
-
-            // Check if any issues were selected
-            if (electricalIssues.length === 0 && carpentryIssues.length === 0 && maintenanceIssues.length === 0) {
-                alert('Please select at least one issue');
-                return;
-            }
-
-            // Submit to Firebase
-            const promises = [];
-
-            if (electricalIssues.length > 0) {
-                promises.push(
-                    set(ref(db, `serviceRequests/electrical/${timestamp}`), {
-                        location,
-                        issues: electricalIssues,
-                        status: 'pending',
-                        createdAt: timestamp
-                    })
-                );
-            }
-
-            if (carpentryIssues.length > 0) {
-                promises.push(
-                    set(ref(db, `serviceRequests/carpentry/${timestamp}`), {
-                        location,
-                        issues: carpentryIssues,
-                        status: 'pending',
-                        createdAt: timestamp
-                    })
-                );
-            }
-
-            if (maintenanceIssues.length > 0) {
-                promises.push(
-                    set(ref(db, `serviceRequests/maintenance/${timestamp}`), {
-                        location,
-                        issues: maintenanceIssues,
-                        status: 'pending',
-                        createdAt: timestamp
-                    })
-                );
-            }
-
-            // Wait for all submissions to complete
-            Promise.all(promises)
-                .then(() => {
-                    console.log("Data submitted successfully"); // Debug log
-                    alert('Inspection submitted successfully!');
-                    window.location.href = '../../dashboard/home2.html';
-                })
-                .catch((error) => {
-                    console.error('Error submitting inspection:', error);
-                    alert('Error submitting inspection. Please try again.');
-                });
-        }
-
-        // Add event listeners after the page loads
-        window.addEventListener('load', function() {
-            // Handle switchboard checkbox visibility
-            document.getElementById('switchboardCheckbox').addEventListener('change', function() {
-                const subCheckboxes = document.getElementById('switchboardSubCheckboxes');
-                subCheckboxes.style.display = this.checked ? 'block' : 'none';
+            checkboxes.forEach(cb => {
+                selectedIssues.push(cb.value);
             });
 
-            // Add submit button event listener
-            const submitBtn = document.getElementById('submitBtn');
-            if (submitBtn) {
-                submitBtn.addEventListener('click', submitInspection);
-                console.log("Submit button listener added"); // Debug log
-            } else {
-                console.error("Submit button not found"); // Debug log
+            if (selectedIssues.length === 0 && !notes.trim()) {
+                if (!confirm("No issues selected. Submit empty report?")) return;
+            }
+
+            try {
+                // We save specific issues into InspectionIssues logic
+                // Path: InspectionIssues/block/room/category/
+                // Here category is 'room'
+
+                // We will create individual issue entries for each checked item so they can be assigned
+                // OR we can create one report. The requirement says:
+                // InspectionIssues/block/room/category/list of issues...
+
+                const promises = [];
+                const timestamp = Date.now();
+
+                // If multiple issues, we might want to log them individually for service providers
+                // Or log as one inspection report. use 'serviceRequests' structure in mind.
+                // "Dashboard shows issues assigned to them from ... serviceRequests"
+
+                // Let's create individual entries for each issue so they can be assigned to different providers if needed (though these are all mostly carpentry/electrical/housekeeping).
+                // Actually, for Room, it mixes types (Electrical board vs Bed).
+                // Ideally we map them to types.
+
+                const typeMapping = {
+                    "bed": "carpentry", "table": "carpentry", "chair": "carpentry",
+                    "cleanliness": "housekeeping",
+                    "windows": "carpentry",
+                    "fan": "electrical", "board": "electrical", "lights": "electrical"
+                };
+
+                for (const cb of checkboxes) {
+                    const issueLabel = cb.value;
+                    const issueId = cb.id;
+                    const serviceType = typeMapping[issueId] || "other";
+
+                    // Push to InspectionIssues
+                    const refPath = `InspectionIssues/${block}/${room}/room`;
+                    const newItemRef = push(ref(db, refPath));
+
+                    const issueData = {
+                        description: `[Room Inspection] ${issueLabel} Issue`,
+                        type: serviceType,
+                        status: "pending",
+                        timestamp: timestamp,
+                        inspectorNotes: notes,
+                        location: { block, room }
+                    };
+
+                    promises.push(set(newItemRef, issueData));
+
+                    // Also push to serviceRequests for the specific provider
+                    // The prompt says "serviceRequests/{serviceType} (inspection issues)"
+                    const serviceRef = push(ref(db, `serviceRequests/${serviceType}`));
+                    promises.push(set(serviceRef, { ...issueData, source: "inspection", originalRef: refPath }));
+                }
+
+                if (selectedIssues.length === 0) {
+                    // Log a "pass" or checkup if needed, but for now we only log issues as per prompt
+                    alert("Inspection completed. No issues reported.");
+                } else {
+                    await Promise.all(promises);
+                    alert("Inspection Report Submitted! " + selectedIssues.length + " issues logged.");
+                }
+
+                e.target.reset();
+
+            } catch (error) {
+                console.error(error);
+                alert("Error submitting: " + error.message);
             }
         });
     </script>
-
-    <style>
-        .location-details {
-            margin: 20px 0;
-            padding: 20px;
-            background: #f5f5f5;
-            border-radius: 8px;
-        }
-
-        .location-details label {
-            margin-right: 10px;
-        }
-
-        .location-details input {
-            margin-right: 20px;
-            padding: 5px;
-            border: 1px solid #ddd;
-            border-radius: 4px;
-        }
-
-        .sub-checkbox-group {
-            margin-left: 20px;
-            display: none;
-        }
-
-        .checkbox-group label {
-            display: block;
-            margin: 5px 0;
-        }
-
-        .button-group {
-            text-align: center;
-            padding: 20px;
-        }
-
-        #submitBtn {
-            padding: 10px 20px;
-            background-color: #4CAF50;
-            color: white;
-            border: none;
-            border-radius: 4px;
-            cursor: pointer;
-        }
-
-        #submitBtn:hover {
-            background-color: #45a049;
-        }
-    </style>
 </body>
 
 </html>

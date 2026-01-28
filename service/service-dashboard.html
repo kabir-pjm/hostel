@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Service Dashboard - VITSPECT</title>
+    <link rel="stylesheet" href="../assets/styles/styles.css?v=2">
+    <style>
+        .issue-card {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+            margin-bottom: 15px;
+            border-left: 5px solid var(--warning-color);
+            position: relative;
+        }
+
+        .issue-card.resolved {
+            border-left-color: var(--success-color);
+            opacity: 0.7;
+        }
+
+        .badge {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            padding: 5px 10px;
+            border-radius: 12px;
+            font-size: 0.8rem;
+            color: white;
+            font-weight: bold;
+        }
+
+        .badge-student {
+            background-color: #2196F3;
+        }
+
+        .badge-inspection {
+            background-color: #9C27B0;
+        }
+
+        .resolve-box {
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid #eee;
+            display: none;
+        }
+
+        .issue-card.active .resolve-box {
+            display: block;
+        }
+    </style>
+</head>
+
+<body>
+    <header class="header">
+        <div class="container header-content">
+            <div class="logo">VITSPECT <span style="font-size: 0.8rem; font-weight: normal; color: #666;">Service
+                    Portal</span></div>
+            <div style="display: flex; align-items: center; gap: 20px;">
+                <span id="serviceTypeDisplay" style="font-weight: bold; color: var(--primary-color);">Loading...</span>
+                <nav class="nav-links">
+                    <a href="#" id="logoutBtn">Logout</a>
+                </nav>
+            </div>
+        </div>
+    </header>
+
+    <div class="container">
+        <div class="dashboard-grid" style="margin-bottom: 30px;">
+            <div class="card stat-card">
+                <h3 class="stat-number" id="pendingCount">0</h3>
+                <p>Pending Issues</p>
+            </div>
+            <div class="card stat-card">
+                <h3 class="stat-number" id="resolvedCount">0</h3>
+                <p>Resolved Issues</p>
+            </div>
+        </div>
+
+        <h2 style="margin-bottom: 20px;">Assigned Issues</h2>
+        <div id="issuesContainer">
+            <p>Loading issues...</p>
+        </div>
+    </div>
+
+    <script type="module">
+        import { auth, db } from "../firebase.js";
+        import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-auth.js";
+        import { ref, get, update, query, orderByChild, equalTo, onValue } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-database.js";
+
+        let serviceType = null;
+        let currentUser = null;
+
+        onAuthStateChanged(auth, async (user) => {
+            if (user) {
+                currentUser = user;
+                // Get Service Type
+                const userSnap = await get(ref(db, `users/${user.uid}`));
+                if (userSnap.exists()) {
+                    const data = userSnap.val();
+                    if (data.role !== 'service') {
+                        alert("Not authorized as Service Provider");
+                        window.location.href = "../index.html";
+                        return;
+                    }
+                    serviceType = data.serviceType; // e.g., 'electrical'
+                    document.getElementById('serviceTypeDisplay').innerText = serviceType.toUpperCase() + " DEPARTMENT";
+                    loadIssues();
+                }
+            } else {
+                window.location.href = "../auth/login.html";
+            }
+        });
+
+        document.getElementById('logoutBtn').addEventListener('click', () => signOut(auth));
+
+        function loadIssues() {
+            const container = document.getElementById('issuesContainer');
+
+            // We listen to TWO paths:
+            // 1. complaints/ (filtered by type == serviceType)
+            // 2. serviceRequests/{serviceType}/
+
+            // Since we want a unified list and real-time updates, we'll use onValue for both and merge.
+            // Simplified approach: Two separate listeners updating a shared list or just appending.
+            // For cleaner UI, let's fetch snapshots and merge, but for Realtime simplicity we can just render.
+            // However, duplication might occur if refreshed. Let's maintain a state object.
+
+            const issuesState = {}; // { id: data }
+
+            const render = () => {
+                const list = Object.values(issuesState).sort((a, b) => b.timestamp - a.timestamp);
+
+                let pending = 0;
+                let resolved = 0;
+
+                container.innerHTML = '';
+
+                if (list.length === 0) {
+                    container.innerHTML = '<p>No issues found.</p>';
+                    return;
+                }
+
+                list.forEach(issue => {
+                    if (issue.status === 'resolved') resolved++;
+                    else pending++;
+
+                    const date = new Date(issue.timestamp).toLocaleString();
+                    const isResolved = issue.status === 'resolved';
+                    const sourceLabel = issue.source === 'complaint' ? 'Student Report' : 'Inspection';
+                    const badgeClass = issue.source === 'complaint' ? 'badge-student' : 'badge-inspection';
+
+                    const div = document.createElement('div');
+                    div.className = `issue-card ${isResolved ? 'resolved' : ''}`;
+
+                    let html = `
+                        <span class="badge ${badgeClass}">${sourceLabel}</span>
+                        <h3>${issue.location.block} - ${issue.location.room}</h3>
+                        <p style="color: #666; font-size: 0.9em; margin-bottom: 10px;">${date}</p>
+                        <p style="font-size: 1.1em; font-weight: 500;">${issue.description}</p>
+                    `;
+
+                    if (issue.imageUrl) {
+                        html += `<div style="margin: 10px 0;"><a href="${issue.imageUrl}" target="_blank" style="color: var(--primary-color);">View Image</a></div>`;
+                    }
+
+                    if (issue.inspectorNotes) {
+                        html += `<p style="margin-top: 5px; font-style: italic; color: #555;">Note: ${issue.inspectorNotes}</p>`;
+                    }
+
+                    if (isResolved) {
+                        html += `
+                            <div style="margin-top: 15px; padding-top: 10px; border-top: 1px solid #ddd;">
+                                <strong style="color: var(--success-color);">✔ Resolved</strong> <br>
+                                <small>By: ${issue.resolvedBy} | Time: ${issue.timeTaken} hrs</small>
+                                <p>${issue.remarks}</p>
+                            </div>
+                        `;
+                    } else {
+                        html += `
+                            <button class="btn btn-primary" style="margin-top: 15px;" onclick="this.parentElement.querySelector('.resolve-box').style.display='block'">Resolve Issue</button>
+                            <div class="resolve-box">
+                                <div class="form-group">
+                                    <label>Time Taken (Hours)</label>
+                                    <input type="number" step="0.5" class="time-input" placeholder="e.g. 1.5">
+                                </div>
+                                <div class="form-group">
+                                    <label>Remarks</label>
+                                    <textarea class="remarks-input" placeholder="Work done..."></textarea>
+                                </div>
+                                <button class="btn btn-secondary resolve-btn">Mark Resolved</button>
+                                <button class="btn" style="background:none; color: #666;" onclick="this.parentElement.style.display='none'">Cancel</button>
+                            </div>
+                        `;
+                    }
+
+                    div.innerHTML = html;
+
+                    if (!isResolved) {
+                        const btn = div.querySelector('.resolve-btn');
+                        btn.onclick = () => resolveIssue(issue, div);
+                    }
+
+                    container.appendChild(div);
+                });
+
+                document.getElementById('pendingCount').innerText = pending;
+                document.getElementById('resolvedCount').innerText = resolved;
+            };
+
+            // 1. Listen to Student Complaints
+            const complaintsQuery = query(ref(db, 'complaints'), orderByChild('type'), equalTo(serviceType));
+            onValue(complaintsQuery, (snap) => {
+                if (snap.exists()) {
+                    const data = snap.val();
+                    Object.keys(data).forEach(key => {
+                        issuesState['student_' + key] = { ...data[key], id: key, source: 'complaint', dbPath: `complaints/${key}` };
+                    });
+                }
+                render();
+            });
+
+            // 2. Listen to Inspection Service Requests
+            const requestsQuery = ref(db, `serviceRequests/${serviceType}`);
+            onValue(requestsQuery, (snap) => {
+                if (snap.exists()) {
+                    const data = snap.val();
+                    Object.keys(data).forEach(key => {
+                        issuesState['inspection_' + key] = { ...data[key], id: key, source: 'inspection', dbPath: `serviceRequests/${serviceType}/${key}` };
+                    });
+                }
+                render();
+            });
+        }
+
+        async function resolveIssue(issue, cardElement) {
+            const timeTaken = cardElement.querySelector('.time-input').value;
+            const remarks = cardElement.querySelector('.remarks-input').value;
+
+            if (!timeTaken || !remarks) return alert("Please fill details");
+
+            const updateData = {
+                status: "resolved",
+                resolvedAt: Date.now(),
+                resolvedBy: serviceType, // or currentUser.email
+                timeTaken: parseFloat(timeTaken),
+                remarks: remarks
+            };
+
+            try {
+                // Update the entry where we found it (the 'dbPath')
+                await update(ref(db, issue.dbPath), updateData);
+
+                // IF it's an inspection issue, we also need to update the ORIGINAL location
+                // The serviceRequest entry has 'originalRef'
+                if (issue.source === 'inspection' && issue.originalRef) {
+                    await update(ref(db, issue.originalRef), updateData);
+                }
+
+                alert("Issue Resolved!");
+                // UI updates via listener automatically
+            } catch (e) {
+                console.error(e);
+                alert("Error updating: " + e.message);
+            }
+        }
+    </script>
+</body>
+
+</html>

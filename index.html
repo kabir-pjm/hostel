@@ -1,16 +1,65 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta http-equiv="refresh" content="0; url=auth/index.html">
-    <title>VITSPECT - Redirecting...</title>
+    <title>VITSPECT - Hostel Inspection & Issue Management</title>
+    <link rel="stylesheet" href="./assets/styles/styles.css?v=2">
 </head>
-<body>
-    <p>Redirecting to <a href="auth/index.html">VITSPECT</a>...</p>
-    <script>
-        window.location.href = 'auth/index.html';
-    </script>
-</body>
-</html>
 
+<body>
+    <header class="header">
+        <div class="container header-content">
+            <div class="logo">VITSPECT</div>
+            <nav class="nav-links">
+                <a href="./auth/login.html" class="btn btn-secondary">Login</a>
+                <a href="./auth/signup.html" class="btn btn-primary">Sign Up</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="container">
+        <section class="hero">
+            <h1>Hostel Inspection &<br><span style="color: var(--primary-color);">Issue Management</span></h1>
+            <p>
+                A comprehensive solution for students, inspectors, and service providers to maintain our hostel
+                standards effortlessly.
+            </p>
+            <div class="hero-buttons">
+                <a href="./auth/login.html" class="btn btn-primary" style="margin-right: 16px;">Get Started</a>
+                <a href="#features" class="btn btn-secondary">Learn More</a>
+            </div>
+        </section>
+
+        <section id="features" style="padding: 50px 0;">
+            <div class="dashboard-grid">
+                <div class="card stat-card">
+                    <h3>For Students</h3>
+                    <p>Report issues instantly and track their resolution status.</p>
+                </div>
+                <div class="card stat-card">
+                    <h3>For Inspectors</h3>
+                    <p>Conduct digital inspections with dynamic checklists for rooms, washrooms, and more.</p>
+                </div>
+                <div class="card stat-card">
+                    <h3>For Service Providers</h3>
+                    <p>Receive and resolve assigned issues efficiently with resolution tracking.</p>
+                </div>
+                <div class="card stat-card">
+                    <h3>For Admins</h3>
+                    <p>Analyze performance and issue trends with real-time dashboards.</p>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer
+        style="background-color: var(--secondary-color); color: var(--white); padding: 20px 0; text-align: center; margin-top: 50px;">
+        <div class="container">
+            <p>&copy; 2024 VITSPECT. All rights reserved.</p>
+        </div>
+    </footer>
+</body>
+
+</html>
