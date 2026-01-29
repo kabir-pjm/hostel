@@ -7,6 +7,7 @@
     "babel-jest": "^29.7.0",
     "jest": "^29.7.0",
     "jest-environment-jsdom": "^29.7.0",
+    "nodemon": "^3.1.11",
     "react-scripts": "^5.0.1"
   },
   "name": "hostel",
@@ -17,8 +18,16 @@
     "test:watch": "jest --watch"
   },
   "dependencies": {
+    "axios": "^1.13.4",
+    "bcryptjs": "^3.0.3",
+    "cors": "^2.8.6",
+    "dotenv": "^17.2.3",
+    "express": "^5.2.1",
+    "jsonwebtoken": "^9.0.3",
+    "mongoose": "^8.22.0",
     "react": "^18.2.0",
-    "react-dom": "^18.2.0"
+    "react-dom": "^18.2.0",
+    "react-router-dom": "^7.13.0"
   },
   "browserslist": {
     "production": [
@@ -31,5 +40,10 @@
       "last 1 firefox version",
       "last 1 safari version"
     ]
-  }
+  },
+  "description": "VITSPECT is a comprehensive web-based system designed to streamline hostel inspections and issue reporting. It facilitates seamless communication between Students, Inspectors, and Service Providers, with an Admin dashboard for analytics.",
+  "main": "babel.config.js",
+  "keywords": [],
+  "author": "",
+  "license": "ISC"
 }
